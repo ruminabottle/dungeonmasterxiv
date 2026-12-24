@@ -5,8 +5,9 @@ using System.Linq;
 namespace DungeonMasterXIV.Encounters;
 
 /// <summary>The latest turn that began in players' sight, with every combatant as players see it.</summary>
-/// <remarks>It stays as if that turn were still going on until the next one that players can see. OrderRound is
-/// the round its combatants have gone in: a later one once a hidden turn has ended the round shown.</remarks>
+/// <remarks>It stays as if that turn were still going on until the next one that players can see. While a hidden
+/// combatant acts, this list decides and the real order follows it. Otherwise the real order decides. OrderRound
+/// is the round its combatants have gone in: a later one once a hidden turn has ended the round shown.</remarks>
 public sealed record ShownTurn(
     Guid TurnId, int Round, int OrderRound, Guid ActingId, IReadOnlyList<Combatant> Combatants)
 {
@@ -20,7 +21,7 @@ public sealed record ShownTurn(
         var inSight = all.Where(now => !now.Hidden && now.Id != ActingId).ToList();
         var acting = ActingAsSeen(all);
         var starts = round > OrderRound
-            && (acting.Number != Combatant.Number || inSight.Any(IsEdited) || IsRoundOver());
+            && (acting.Number != Combatant.Number || inSight.Any(IsEdited));
         var orderRound = starts ? round : OrderRound;
 
         acting = starts ? acting with { HasGone = false, JustAdded = false } : acting;
@@ -99,8 +100,6 @@ public sealed record ShownTurn(
             ],
         };
     }
-
-    private bool IsRoundOver() => new TurnOrder(Combatants, []).UpNext() is null;
 
     private int IndexOf(Guid id) => Combatants.TakeWhile(combatant => combatant.Id != id).Count();
 

@@ -347,7 +347,6 @@ public sealed class Fight
         _order.Remove(combatant.Id);
         _order.Place(changed);
 
-        // During a hidden turn, someone in sight is judged by the shown turn instead.
         if (combatant.Hidden || !HiddenActs)
         {
             _order.CountIfAddedAbove(combatant.Id, ActingId, firstNumber: !combatant.HadNumber);
@@ -387,7 +386,6 @@ public sealed class Fight
         BeginTurn(next.Id);
     }
 
-    // Players expect someone coming in to follow the turn they were shown, not a hidden one.
     private int PlaceFor(Combatant next, int place)
     {
         if (next.Hidden)
