@@ -81,6 +81,16 @@ internal static class InboundApplication
                     return null;
                 }
 
+                if (attempt.Phase == JoinPhase.Admitted && !attempt.JoinedWith(hostPublicKey))
+                {
+                    if (attempt.Resuming)
+                    {
+                        attempt.Fail(SessionFailure.HostGone);
+                    }
+
+                    return null;
+                }
+
                 // Derived first, so a failure cannot leave the attempt admitted without a key.
                 var sessionKey = keys is not null && attempt.Code is { } code
                     ? keys.DeriveSharedKey(hostPublicKey, code)

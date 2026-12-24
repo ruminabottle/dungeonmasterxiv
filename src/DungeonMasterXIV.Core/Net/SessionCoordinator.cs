@@ -243,6 +243,11 @@ public sealed class SessionCoordinator
         var wasAdmitted = Join.Phase == JoinPhase.Admitted;
         TickSession(sinceLastTick, now);
         MembershipJustEnded = wasAdmitted && Join.Phase != JoinPhase.Admitted;
+        if (MembershipJustEnded)
+        {
+            SynchroniseTransport();
+        }
+
         Speakers.Learn(CurrentRoster);
     }
 

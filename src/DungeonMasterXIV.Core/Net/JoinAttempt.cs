@@ -79,6 +79,9 @@ public sealed class JoinAttempt
         HostPublicKey = (byte[])hostPublicKey.Clone();
     }
 
+    /// <summary>True when this is the key of the host this client joined, so another host under the same code is not taken for it.</summary>
+    public bool JoinedWith(byte[] hostPublicKey) => HostPublicKey.AsSpan().SequenceEqual(hostPublicKey);
+
     public void AwaitDecision(AdmissionDeadline? deadline = null)
     {
         if (Phase != JoinPhase.Contacting)
