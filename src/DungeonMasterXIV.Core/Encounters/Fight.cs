@@ -73,7 +73,7 @@ public sealed class Fight
         }
 
         _removedSeats.Remove(seat);
-        return Commit(Add(clean, combatant => combatant with { OwnerSeat = seat, CharacterOf = seat }));
+        return Commit([Add(clean, combatant => combatant with { OwnerSeat = seat, CharacterOf = seat })]);
     }
 
     public bool AddMonsters(string name, int count, int bonus, bool hidden)
@@ -212,11 +212,13 @@ public sealed class Fight
         // Players' screens stay as they are, so the order and who has gone do too.
         if (shown is not null && shown == Shown && (HiddenActs || (hiddenActed && shown.TurnId == TurnId)))
         {
-            Follow(shown.ChangedSince(past.Combatants, _order.All));
+            var change = shown.ChangedSince(past.Combatants, _order.All, Round);
+            shown = change.Shown;
+            _order.Follow(change, Round);
         }
 
         Shown = shown;
-        return returning is null ? Commit(past.ActingId) : Commit();
+        return returning is null ? Commit([past.ActingId]) : Commit();
     }
 
     /// <summary>Hides or reveals a combatant. Only the DM's own can be hidden.</summary>
@@ -288,7 +290,7 @@ public sealed class Fight
     {
         var seen = Shown?.Combatant is { } shown && shown.Id == combatant.Id ? shown.NameNumber : null;
         _order.Replace(combatant with { Hidden = false, NameNumber = seen });
-        return Commit(combatant.Id);
+        return Commit([combatant.Id], revealed: combatant.Id);
     }
 
     private bool IsCurrent(Guid id, Guid turnId) => ActingId == id && TurnId == turnId;
@@ -359,7 +361,7 @@ public sealed class Fight
     {
         var next = _order.UpNext();
 
-        while (next is null && _order.AnyoneCanAct)
+        if (next is null && _order.AnyoneCanAct)
         {
             Round++;
             _order.StartRound();
@@ -423,34 +425,27 @@ public sealed class Fight
     }
 
     /// <summary>Settles names and the shown turn after a change, and publishes the new list.</summary>
-    private bool Commit(params Guid[] cameIntoSight)
+    private bool Commit(IReadOnlyCollection<Guid>? cameIntoSight = null, Guid? revealed = null)
     {
-        UpdateShown(cameIntoSight);
-        CombatantNames.Settle(_order, cameIntoSight, Shown);
-        UpdateShown(cameIntoSight);
+        UpdateShown(revealed);
+        CombatantNames.Settle(_order, cameIntoSight ?? [], Shown);
+        UpdateShown(revealed);
         Combatants = [.. _order.All];
         return true;
     }
 
-    private void UpdateShown(IReadOnlyCollection<Guid> revealed)
+    private void UpdateShown(Guid? revealed)
     {
         if (_order.Find(ActingId) is { Hidden: false } acting)
         {
-            Shown = new ShownTurn(TurnId, Round, acting.Id, [.. _order.All.Where(combatant => !combatant.Hidden)]);
+            Shown = new ShownTurn(
+                TurnId, Round, Round, acting.Id, [.. _order.All.Where(combatant => !combatant.Hidden)]);
         }
         else if (Shown is { } shown)
         {
             var change = shown.Refresh(_order.All, Round, HiddenActs, revealed);
             Shown = change.Shown;
-            Follow(change);
-        }
-    }
-
-    private void Follow(ShownChange change)
-    {
-        if (_order.Follow(change, Round))
-        {
-            Round = change.Shown.Round;
+            _order.Follow(change, Round);
         }
     }
 }

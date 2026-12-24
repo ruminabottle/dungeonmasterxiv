@@ -17,6 +17,38 @@ public sealed class AHiddenEnemyShowsPlayersOnlyAPauseTests
         AssertOnlyAPause(assassinNumber: 5, EliDefersAsTheLastToAct);
     }
 
+    [Fact]
+    public void NobodyShownAsNextIsSkippedWhenAHiddenEnemyOpensTheRound()
+    {
+        var table = SetUp(assassinNumber: 25);
+        table.AssassinActs();
+        table.Do(fight => fight.Defer(table.IdOf("Mara"), fight.TurnId));
+        table.Do(fight => fight.SetDefeated(table.IdOf("Mara"), true));
+        table.Do(fight => fight.Next());
+        Assert.Equal("Goblin", table.Next);
+
+        // The Assassin opens round 2 while players still see Eli's turn.
+        table.Do(fight => fight.Next());
+        table.Do(fight => fight.AddMonsters("Wolf", count: 1, bonus: 0, hidden: false));
+        Assert.Equal(("Eli", "Goblin"), (table.Acting, table.Next));
+        table.Do(fight => fight.SetDefeated(table.IdOf("Mara"), false));
+        Assert.Equal(("Eli", "Goblin"), (table.Acting, table.Next));
+        table.Do(fight => fight.TakeTurnNext(table.IdOf("Mara")));
+        Assert.Equal(("Eli", "Mara"), (table.Acting, table.Next));
+
+        List<string?> acted = [];
+        for (var turn = 0; turn < 4; turn++)
+        {
+            var next = table.Next;
+            table.Do(fight => fight.Next());
+            Assert.Equal(next, table.Acting);
+            acted.Add(table.Acting);
+        }
+
+        Assert.Equal(["Mara", "Goblin", "Eli", "Wolf"], acted);
+        Assert.DoesNotContain(table.Views, view => view.Contains("Assassin", StringComparison.Ordinal));
+    }
+
     private static void EliIsDefeatedBeforeTheViewMovesOn(Table table)
     {
         table.AssassinActs();
@@ -54,6 +86,13 @@ public sealed class AHiddenEnemyShowsPlayersOnlyAPauseTests
 
     private static List<string> Play(int? assassinNumber, Action<Table> play)
     {
+        var table = SetUp(assassinNumber);
+        play(table);
+        return table.Views;
+    }
+
+    private static Table SetUp(int? assassinNumber)
+    {
         var table = new Table(assassinNumber is not null);
         table.Do(fight => fight.AddPlayer("seat-mara", "Mara"));
         table.Do(fight => fight.AddPlayer("seat-eli", "Eli"));
@@ -68,8 +107,7 @@ public sealed class AHiddenEnemyShowsPlayersOnlyAPauseTests
         table.Do(fight => fight.RecordRoll(table.IdOf("Goblin"), 15));
         table.Do(fight => fight.RecordRoll(table.IdOf("Eli"), 14));
         table.Do(fight => fight.Start());
-        play(table);
-        return table.Views;
+        return table;
     }
 
     private sealed class Table(bool hasAssassin)
@@ -84,6 +122,10 @@ public sealed class AHiddenEnemyShowsPlayersOnlyAPauseTests
 
         /// <summary>Each distinct view as sent, with names for ids and turns counted from one.</summary>
         public List<string> Views { get; } = [];
+
+        public string? Acting => NameOf(_last.ActingId);
+
+        public string? Next => NameOf(_last.NextId);
 
         public Guid IdOf(string name) => _fight.Combatants.Single(combatant => combatant.Name == name).Id;
 
@@ -109,6 +151,8 @@ public sealed class AHiddenEnemyShowsPlayersOnlyAPauseTests
                 Do(fight => fight.Next());
             }
         }
+
+        private string? NameOf(Guid? id) => _last.Rows.SingleOrDefault(row => row.Id == id)?.Name;
 
         private string Encode(FightView view)
         {

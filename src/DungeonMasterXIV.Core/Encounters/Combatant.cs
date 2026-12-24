@@ -38,9 +38,6 @@ public sealed record Combatant
     /// <summary>True from the moment its turn begins until the round ends.</summary>
     public bool HasGone { get; init; }
 
-    /// <summary>Has already gone in the next round, which a hidden enemy opened too soon.</summary>
-    public bool GoneEarly { get; init; }
-
     /// <summary>Added during the current round and yet to act, so its first place decides whether it has gone.</summary>
     public bool JustAdded { get; init; }
 

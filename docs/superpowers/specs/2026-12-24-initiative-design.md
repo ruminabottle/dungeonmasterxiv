@@ -101,7 +101,8 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - A player can end the turn of a combatant they own. The DM can end any turn.
 - **Jump** starts any combatant's turn now. The round and order stay as they are. Everyone above them
   then counts as having gone this round, and everyone below as not. Jumping to someone deferring places
-  them right after the interrupted turn. **(call)**
+  them right after the interrupted turn, or, while a hidden combatant acts, right after the one players are
+  shown. Hidden ones who had gone, the interrupted one included, do not go again. **(call)**
 - **Back** returns to the turn that was really taken before. **(call)**
   - It restores that turn's order, round, deferrals, and who had gone.
   - It keeps later edits to numbers, names, hidden, defeated, and who is in the fight. Anyone added, or
@@ -170,11 +171,13 @@ clue they may get.**
     below it is still to go. A correction still never costs a turn. If no turn has been shown yet, everyone
     is still to go.
   - Someone brought back from defeated keeps the turn they had not taken, as on any other turn.
+  - Revealing someone never changes whether they have gone.
   - Someone who takes their turn next goes right after the shown combatant, and still acts as soon as the
     hidden turn ends.
-  - If a hidden enemy has already opened the next round and one of these changes leaves someone in sight
-    with a turn in the shown round, that round goes on until they have gone. The DM sees the round go back
-    by one. Whoever has already gone in the new round does not go in it again.
+  - Once a hidden enemy has opened the next round, the round players see is over for everyone, and the DM's
+    round never goes back by itself. Anyone in sight who is added, brought back from defeated, or renumbered
+    then acts in the new round, and players see its first visible combatant as next. The accepted cost: a
+    newcomer who could have acted at the end of the old round waits for the new one.
   - If a player's combatant is removed and added again while the old one is still shown, players see the new
     one only when their view moves on.
 - **Only DM-owned combatants can be hidden,** and handing one to a player reveals it. This keeps one

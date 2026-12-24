@@ -44,7 +44,7 @@ public static class PlayerFightView
     {
         var order = new TurnOrder(combatants, comingIn);
         var next = order.UpNext();
-        while (next is null && order.AnyoneCanAct)
+        if (next is null)
         {
             order.StartRound();
             next = order.UpNext();
