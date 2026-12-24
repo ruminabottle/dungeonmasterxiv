@@ -48,7 +48,9 @@ internal sealed class JoinFlowView
         if (_coordinator.Membership.Undelivered > 0)
         {
             Banner.Draw(
-                _fonts, BannerKind.Warning, $"{_coordinator.Membership.Undelivered} messages you sent were not delivered.");
+                _fonts,
+                BannerKind.Warning,
+                $"{_coordinator.Membership.Undelivered} messages, rolls or fight requests you sent were not delivered.");
         }
     }
 

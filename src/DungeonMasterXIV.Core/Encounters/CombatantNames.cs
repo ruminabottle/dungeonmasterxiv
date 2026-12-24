@@ -40,7 +40,8 @@ internal static class CombatantNames
     }
 
     /// <summary>Names those who just came into sight, then the hidden ones. Names already in sight stay.</summary>
-    /// <remarks>A newcomer keeps the number they arrive with if it is free. Hidden names never count.</remarks>
+    /// <remarks>A newcomer keeps the number they arrive with if it is free, whatever hidden ones are called. A hidden
+    /// monster keeps its name until someone in sight has it.</remarks>
     public static void Settle(TurnOrder order, IReadOnlyCollection<Guid> cameIntoSight, ShownTurn? shown)
     {
         var all = order.All.OrderBy(combatant => combatant.AddedAs).ToList();
@@ -59,47 +60,42 @@ internal static class CombatantNames
         {
             var named = IsFree(newcomer.BaseName, newcomer.NameNumber ?? 1, taken)
                 ? newcomer
-                : newcomer with { NameNumber = FirstFree(newcomer.BaseName, 1, taken) };
+                : newcomer with { NameNumber = FirstFree(newcomer.BaseName, taken) };
             order.Replace(named);
-            inSight.Add(named);
             taken.Add(named.Name);
         }
 
-        var hiddenGroups = all
-            .Where(c => c.Hidden && c.CharacterOf is null)
-            .GroupBy(c => c.BaseName, StringComparer.OrdinalIgnoreCase);
+        taken.UnionWith(all.Where(c => c.Hidden && c.CharacterOf is not null).Select(c => c.Name));
 
-        foreach (var group in hiddenGroups)
+        // Someone Back returns gives way to whoever has taken their name since.
+        var renamed = all
+            .OrderBy(c => cameIntoSight.Contains(c.Id))
+            .Where(c => c.Hidden && c.CharacterOf is null && !IsStillShownAs(c) && !taken.Add(c.Name))
+            .ToList();
+
+        foreach (var hidden in renamed)
         {
-            var last = inSight.Where(c => SameName(c, group.First())).Max(c => (int?)(c.NameNumber ?? 1)) ?? 0;
-
-            foreach (var hidden in group.OrderBy(c => c.NameNumber ?? 1))
-            {
-                var needsNone = hidden.NameNumber is null && last == 0 && !taken.Contains(hidden.BaseName);
-                var number = needsNone ? (int?)null : FirstFree(hidden.BaseName, last + 1, taken);
-                var named = hidden with { NameNumber = number };
-                order.Replace(named);
-                taken.Add(named.Name);
-                last = number ?? 1;
-            }
+            var named = hidden with { NameNumber = FirstFree(hidden.BaseName, taken) };
+            order.Replace(named);
+            taken.Add(named.Name);
         }
+
+        bool IsStillShownAs(Combatant hidden) =>
+            shown is not null && hidden.Id == shown.ActingId && hidden.Name == shown.Combatant.Name;
     }
 
     // A name without a number counts as the first.
     private static bool IsFree(string baseName, int number, HashSet<string> taken) =>
         !taken.Contains(Numbered(baseName, number)) && !(number == 1 && taken.Contains(baseName));
 
-    private static int FirstFree(string baseName, int from, HashSet<string> taken)
+    private static int FirstFree(string baseName, HashSet<string> taken)
     {
-        var number = from > Fight.MaxCount ? 1 : from;
+        var number = 1;
         while (!IsFree(baseName, number, taken))
         {
-            number = number == Fight.MaxCount ? 1 : number + 1;
+            number++;
         }
 
         return number;
     }
-
-    private static bool SameName(Combatant one, Combatant other) =>
-        string.Equals(one.BaseName, other.BaseName, StringComparison.OrdinalIgnoreCase);
 }

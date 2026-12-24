@@ -61,7 +61,7 @@ internal sealed class TurnOrder
         _all.Insert(place, combatant);
     }
 
-    /// <summary>Makes the real order treat those just changed as players expect from the shown turn.</summary>
+    /// <summary>Takes over what the shown list decided: places, and who has gone.</summary>
     public void Follow(ShownChange change)
     {
         var seen = change.Shown.Combatants;
@@ -271,7 +271,7 @@ internal sealed class TurnOrder
         return [.. moved.Select(combatant => combatant.Id)];
     }
 
-    /// <summary>Whether someone placed by number goes before this other combatant.</summary>
+    /// <summary>Whether one combatant's number is lower than another's. Having none is lowest, and lower the later added.</summary>
     public static bool IsLower(Combatant other, Combatant than) => than.Number is { } number
         ? other.Number is not { } theirs || theirs < number
         : other.Number is null && other.AddedAs > than.AddedAs;

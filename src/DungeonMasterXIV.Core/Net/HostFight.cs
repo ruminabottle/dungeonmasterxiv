@@ -188,7 +188,7 @@ public sealed class HostFight
                 break;
 
             case FightRequestKind.TakeTurnNext:
-                TakeTurnNext(combatant.Id);
+                Change(fight => fight.TakeTurnNext(combatant.Id, request.TurnId));
                 break;
         }
     }

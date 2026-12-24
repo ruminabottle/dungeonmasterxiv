@@ -71,4 +71,8 @@ internal sealed class FightHistory
             }
         }
     }
+
+    /// <summary>Whether players were shown this turn at some point since this combatant last acted.</summary>
+    public bool WasShownSinceTurnOf(Guid id, Guid? shownTurn) =>
+        _turns.Skip(_turns.FindLastIndex(turn => turn.ActingId == id) + 1).Any(turn => turn.Shown?.TurnId == shownTurn);
 }

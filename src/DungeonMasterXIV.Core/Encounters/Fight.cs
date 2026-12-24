@@ -76,7 +76,7 @@ public sealed class Fight : IReadOnlyFight
 
     public bool AddPlayer(string seat, string name)
     {
-        if (string.IsNullOrEmpty(seat) || HasCharacterOf(seat)
+        if (string.IsNullOrEmpty(seat) || PlaysACharacter(seat)
             || !HasRoomFor(1) || !CombatantNames.TryClean(name, out var clean))
         {
             return false;
@@ -174,15 +174,26 @@ public sealed class Fight : IReadOnlyFight
             return false;
         }
 
-        Remember(TurnEnd.Passed);
+        var ended = Ending(id, TurnEnd.Passed);
         var place = _order.IndexOf(id);
         _order.Defer(combatant);
         Advance(place);
+
+        // The last to act gets the turn straight back, and could otherwise fill the history alone.
+        if (ActingId != id)
+        {
+            _history.Add(ended);
+        }
+
         return Commit();
     }
 
     public bool TakeTurnNext(Guid id) =>
         Phase == FightPhase.Running && _order.AskToComeIn(id) && Commit();
+
+    /// <summary>The same for a player, who names the turn they were shown, so a request from an earlier deferral does nothing.</summary>
+    public bool TakeTurnNext(Guid id, Guid? shownTurn) =>
+        (shownTurn == Shown?.TurnId || _history.WasShownSinceTurnOf(id, shownTurn)) && TakeTurnNext(id);
 
     public bool JumpTo(Guid id)
     {
@@ -314,6 +325,10 @@ public sealed class Fight : IReadOnlyFight
 
     private bool HasRoomFor(int count) => _order.All.Count + count <= MaxCombatants;
 
+    // The DM can hand someone's character to the new seat they returned with.
+    private bool PlaysACharacter(string seat) => HasCharacterOf(seat)
+        || _order.All.Any(combatant => combatant.CharacterOf is not null && combatant.OwnerSeat == seat);
+
     private bool HasCharacterOf(string seat) => _order.All.Any(combatant => combatant.CharacterOf == seat);
 
     private Guid Add(string name, Func<Combatant, Combatant> describe)
@@ -354,7 +369,6 @@ public sealed class Fight : IReadOnlyFight
         _order.Remove(combatant.Id);
         _order.Place(changed);
 
-        // During a hidden turn, someone in sight is judged by the shown turn instead.
         if (combatant.Hidden || !HiddenActs)
         {
             _order.CountIfAddedAbove(combatant.Id, ActingId, firstNumber: !combatant.HadNumber);
@@ -367,9 +381,12 @@ public sealed class Fight : IReadOnlyFight
     {
         if (ActingId is { } acting)
         {
-            _history.Add(new PastTurn(Combatants, ComingIn, acting, TurnId, Round, Shown, endedBy));
+            _history.Add(Ending(acting, endedBy));
         }
     }
+
+    private PastTurn Ending(Guid acting, TurnEnd endedBy) =>
+        new(Combatants, ComingIn, acting, TurnId, Round, Shown, endedBy);
 
     /// <summary>Starts the next turn, at this place if it is someone who asked to come in.</summary>
     private void Advance(int place)
@@ -394,7 +411,6 @@ public sealed class Fight : IReadOnlyFight
         BeginTurn(next.Id);
     }
 
-    // Players expect someone coming in to follow the turn they were shown, not a hidden one.
     private int PlaceFor(Combatant next, int place)
     {
         if (next.Hidden)
