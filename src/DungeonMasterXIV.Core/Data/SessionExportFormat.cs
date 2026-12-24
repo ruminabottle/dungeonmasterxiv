@@ -4,14 +4,18 @@ using System.Text;
 
 namespace DungeonMasterXIV.Data;
 
-/// <summary>Writes a session log for export, replacing each peer with a file-local label such as participant 1.</summary>
+/// <summary>Writes a session log for export, replacing each peer with a file-local label and marking private lines.</summary>
 public static class SessionExportFormat
 {
     public const string Header = "# DungeonMasterXIV session export";
 
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
 
     public const string LabelsAreFileLocal = "these labels mean nothing outside this file";
+
+    public const string PrivateMark = "private";
+
+    public const string RevealedMark = "revealed";
 
     public static string Write(RetainedLog log)
     {
@@ -49,6 +53,12 @@ public static class SessionExportFormat
         return labels;
     }
 
+    /// <summary>Private, private until revealed to everyone, or empty for a public line; never who it was for.</summary>
+    private static string MarkFor(LoggedEntry entry) =>
+        entry.Audience is null ? string.Empty
+        : entry.RevealedBy is null ? PrivateMark
+        : RevealedMark;
+
     private static string LineFor(LoggedEntry entry, string label) =>
         string.Join(
             '\t',
@@ -56,5 +66,6 @@ public static class SessionExportFormat
             entry.Stamp.AtUtcTicks,
             entry.Kind,
             label,
+            MarkFor(entry),
             RetainedLogFormat.Escape(entry.Text));
 }

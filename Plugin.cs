@@ -120,9 +120,12 @@ public sealed class Plugin : IDalamudPlugin
     private SessionLogOffer KeepOrLoseTheSessionLog()
     {
         var now = DateTimeOffset.UtcNow;
+        var entries = _sessionCoordinator.InAHostedSession
+            ? StreamLogProjection.From(_sessionCoordinator.Recorded)
+            : StreamLogProjection.From(_sessionCoordinator.Received);
 
         return new SessionLogOffer(
-            new RetainedLog(Guid.Empty, now.UtcTicks, StreamLogProjection.From(_sessionCoordinator.Recorded)),
+            new RetainedLog(Guid.Empty, now.UtcTicks, entries),
             now.Add(TimeSpan.FromSeconds(60)).UtcTicks);
     }
 

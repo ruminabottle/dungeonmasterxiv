@@ -67,15 +67,17 @@ public sealed record SharedRoll(
     /// <summary>A short plain-text form for the session log, such as "1d20+4 = 17 [13]".</summary>
     public string Summary()
     {
-        var expression = Expression.Length > SummaryExpressionLength
-            ? Expression[..SummaryCut()] + "…"
-            : Expression;
-
         var dice = string.Join(", ", Dice.Take(SummaryDice).Select(die => die.Kept ? $"{die.Value}" : $"{die.Value}*"));
         var more = Dice.Count > SummaryDice ? ", …" : string.Empty;
 
-        return Dice.Count == 0 ? $"{expression} = {Total}" : $"{expression} = {Total} [{dice}{more}]";
+        return Dice.Count == 0 ? $"{SummaryExpression()} = {Total}" : $"{SummaryExpression()} = {Total} [{dice}{more}]";
     }
+
+    /// <summary>The summary of a blind roll as its roller sees it, such as "1d20+4 = ?".</summary>
+    public string SummaryWithoutResult() => $"{SummaryExpression()} = ?";
+
+    private string SummaryExpression() =>
+        Expression.Length > SummaryExpressionLength ? Expression[..SummaryCut()] + "…" : Expression;
 
     /// <summary>Where the summary cuts the expression, backing off so a surrogate pair is never split.</summary>
     private int SummaryCut() =>
