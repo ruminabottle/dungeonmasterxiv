@@ -30,6 +30,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WebSocketSessionTransport _relayTransport;
     private readonly SessionCoordinator _sessionCoordinator;
     private readonly HostingCampaign _hostingCampaign;
+    private readonly JoinFlowView _joinFlow;
     private readonly CommandDispatcher _commandDispatcher;
 
     public Plugin(
@@ -69,7 +70,7 @@ public sealed class Plugin : IDalamudPlugin
                 ResolveRelink: claimed => CampaignRelink.Resolve(_hostingCampaign.Current, claimed),
                 LetReturningPlayersIn: () => _hostingCampaign.LetsReturningPlayersIn));
         _panel = new PanelWindow(_configurationStore, _sessionCoordinator, _hostingCampaign, _fonts, log);
-        var joinFlow = new JoinFlowView(
+        _joinFlow = new JoinFlowView(
             _sessionCoordinator,
             _fonts,
             NameWeSendAs(characterName),
@@ -77,8 +78,8 @@ public sealed class Plugin : IDalamudPlugin
             SessionEndChoiceFor(pluginInterface.ConfigDirectory));
         var audience = new AudienceChoice();
         _panel.Attach(
-            new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), joinFlow, () => _panel.Select(PanelTab.Session), audience),
-            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
+            new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
+            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
             SettingsTabFor(characterName, pluginInterface.ConfigDirectory));
         _commandDispatcher = new CommandDispatcher(_panel.Toggle, OpenSettingsTab);
 
@@ -119,14 +120,13 @@ public sealed class Plugin : IDalamudPlugin
 
     private SessionLogOffer KeepOrLoseTheSessionLog()
     {
-        var now = DateTimeOffset.UtcNow;
         var entries = _sessionCoordinator.InAHostedSession
             ? StreamLogProjection.From(_sessionCoordinator.Recorded)
             : StreamLogProjection.From(_sessionCoordinator.Received);
 
         return new SessionLogOffer(
-            new RetainedLog(Guid.Empty, now.UtcTicks, entries),
-            now.Add(TimeSpan.FromSeconds(60)).UtcTicks);
+            new RetainedLog(Guid.Empty, DateTimeOffset.UtcNow.UtcTicks, entries),
+            TimeSpan.FromSeconds(60));
     }
 
     public void Dispose()
@@ -180,6 +180,11 @@ public sealed class Plugin : IDalamudPlugin
     private void OnFrameworkUpdate(IFramework framework)
     {
         _sessionCoordinator.Tick(framework.UpdateDelta, DateTimeOffset.UtcNow);
+        if (_sessionCoordinator.MembershipJustEnded)
+        {
+            _joinFlow.OpenOfferAfterTheSessionEnded();
+        }
+
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
         RememberWhoWeAre();
     }

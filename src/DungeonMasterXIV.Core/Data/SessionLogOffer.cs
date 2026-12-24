@@ -16,16 +16,18 @@ public enum SessionLogOfferOutcome
 /// <summary>Holds a session's log for a one-time keep-or-discard choice, dropping it if declined or out of time.</summary>
 public sealed class SessionLogOffer
 {
-    private readonly long _closesAtUtcTicks;
+    private readonly TimeSpan _window;
+
+    private long? _closesAtUtcTicks;
 
     private RetainedLog? _log;
 
-    public SessionLogOffer(RetainedLog log, long closesAtUtcTicks)
+    public SessionLogOffer(RetainedLog log, TimeSpan window)
     {
         ArgumentNullException.ThrowIfNull(log);
 
         _log = log;
-        _closesAtUtcTicks = closesAtUtcTicks;
+        _window = window;
     }
 
     public SessionLogOfferOutcome Outcome { get; private set; } = SessionLogOfferOutcome.Pending;
@@ -38,10 +40,18 @@ public sealed class SessionLogOffer
 
     public IReadOnlyList<string> Participants => RetainedLogFormat.Participants(Held);
 
-    public TimeSpan RemainingAt(long nowUtcTicks) =>
-        nowUtcTicks >= _closesAtUtcTicks
-            ? TimeSpan.Zero
-            : TimeSpan.FromTicks(_closesAtUtcTicks - nowUtcTicks);
+    /// <summary>Starts the offer's time the first time a person can see it; later calls change nothing.</summary>
+    public void Shown(long nowUtcTicks) => _closesAtUtcTicks ??= nowUtcTicks + _window.Ticks;
+
+    public TimeSpan RemainingAt(long nowUtcTicks)
+    {
+        if (_closesAtUtcTicks is not { } closesAt)
+        {
+            return _window;
+        }
+
+        return nowUtcTicks >= closesAt ? TimeSpan.Zero : TimeSpan.FromTicks(closesAt - nowUtcTicks);
+    }
 
     public RetainedLog Keep()
     {
@@ -63,7 +73,7 @@ public sealed class SessionLogOffer
 
     public bool ElapseTo(long nowUtcTicks)
     {
-        if (!IsOpen || nowUtcTicks < _closesAtUtcTicks)
+        if (!IsOpen || _closesAtUtcTicks is not { } closesAt || nowUtcTicks < closesAt)
         {
             return false;
         }

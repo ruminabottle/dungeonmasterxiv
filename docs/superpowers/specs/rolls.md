@@ -388,13 +388,19 @@ player's is retention, not recording.
   (session-layer A-1.11a-note).
 - **The export is offered at session end, not buried in a menu.** A keep-or-lose choice presented after
   the thing is gone is not a choice.
-  - **Both sides get it:** the DM on ending the session, and a player on leaving. The DM's offer is taken
-    before the session ends and never delays the end for anyone.
+  - **Both sides get it:** the DM on ending the session, and a player whenever a session they were
+    admitted to is over for them: on leaving, when the closing countdown runs out, or when the session
+    or their seat is lost for good. A drop that may still reconnect is not an end. The DM's offer is
+    taken before the session ends and never delays the end for anyone.
+  - **An end the player did not choose makes no offer when they received nothing**, and the reason for
+    a lost session shows with the offer.
   - What binds is that **the log survives until the choice resolves.** Blocking teardown is one way to
     arrange that and is not required.
   - **The product does not wait unboundedly for an answer** (session-layer R-1.3c): the log outlives
-    the offer's window, and the window ends. How (a modal, a deferred prompt, a hold on one object) is
-    engineering's.
+    the offer's window, and the window ends. **The window is sixty seconds from when the offer is first
+    shown**: one that opened and lapsed behind a closed panel was never a choice. Until then nothing
+    waits on it, it never opens the panel, and it goes when the plugin unloads. How (a modal, a
+    deferred prompt, a hold on one object) is engineering's.
   - **An ignored offer applies the default:** the player's log dies with the session. That is not a
     silent discard (session-layer A-1.2z), because the offer is what makes it not silent; declining
     by inaction is declining.
@@ -473,7 +479,7 @@ player's is retention, not recording.
 - **A-2.22** A player's log does not survive the session unless exported; the DM's does, without being
   asked. Both halves fail separately.
 - **A-2.23** The export is offered at session end. A build where the only route is a settings menu
-  fails.
+  fails, and so does one that offers it to a player only when they press Leave.
 - **A-2.23a** Accepting the session-end offer does not present an act the build does not perform. A
   player accepts and no export is produced: fails, unless the offer said at the offer that the export
   cannot be written. An accept that writes a file carrying a participant identifier fails A-2.17a.

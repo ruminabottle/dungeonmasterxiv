@@ -172,6 +172,9 @@ public sealed class SessionCoordinator
     /// <summary>Every speaker's name and role seen in this client's rosters, learned each tick.</summary>
     public SpeakerBook Speakers { get; } = new();
 
+    /// <summary>True for the one tick in which an admitted member's session ended without them leaving; a drop that may still reconnect is not an end.</summary>
+    public bool MembershipJustEnded { get; private set; }
+
     /// <summary>How many sessions this client has started hosting or asked to join; changes once per start.</summary>
     public int SessionStarts { get; private set; }
 
@@ -231,7 +234,9 @@ public sealed class SessionCoordinator
 
     public void Tick(TimeSpan sinceLastTick, DateTimeOffset now)
     {
+        var wasAdmitted = Join.Phase == JoinPhase.Admitted;
         TickSession(sinceLastTick, now);
+        MembershipJustEnded = wasAdmitted && Join.Phase != JoinPhase.Admitted;
         Speakers.Learn(CurrentRoster);
     }
 

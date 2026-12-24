@@ -89,7 +89,10 @@ internal sealed class JoinFlowView
     /// <summary>Opens the keep-or-lose offer for a host about to end the session.</summary>
     public void OpenOffer() => _ending.OpenOffer();
 
-    /// <summary>The keep-or-lose offer after leaving or ending a session, drawn as a card at the end of the stream.</summary>
+    /// <summary>Opens the keep-or-lose offer for a player whose session ended without them leaving.</summary>
+    public void OpenOfferAfterTheSessionEnded() => _ending.OpenOfferAfterTheSessionEnded();
+
+    /// <summary>The keep-or-lose offer after a session is left, ended or lost, drawn as a card at the end of the stream.</summary>
     public bool DrawOffer() => _ending.DrawOffer();
 
     /// <summary>True while the keep-or-lose offer is open, so the Host and Join paths wait.</summary>
