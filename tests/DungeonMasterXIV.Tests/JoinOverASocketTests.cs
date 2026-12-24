@@ -23,6 +23,7 @@ public class JoinOverASocketTests
         // The coordinator dials the socket itself; calling Connect here too would open a second one.
         coordinator.RequestJoin(Code);
         await server.Connected.WaitAsync(Patience);
+        coordinator.Join.HostKeyOffered(host.PublicKey);
         coordinator.Join.AwaitDecision(AdmissionDeadline.DecidedByHost(Now));
 
         await server.SendAsync(EnvelopeCodec.Encode(

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,7 +11,10 @@ public sealed record JoinDetails
 {
     public string? DisplayName { get; init; }
 
+    /// <summary>The id the host gives an admitted joiner. Only an older plugin sends it to a host, as its claim.</summary>
     public string? ParticipantId { get; init; }
+
+    public IReadOnlyList<byte[]>? Proofs { get; init; }
 
     public long? LastSequence { get; init; }
 

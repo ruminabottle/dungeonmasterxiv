@@ -71,7 +71,8 @@ public sealed class JoinAttempt
     {
         ArgumentNullException.ThrowIfNull(hostPublicKey);
 
-        if (Phase != JoinPhase.Contacting)
+        // The first key stands: the request is sealed to it, and a later one must not pass for the host that was asked.
+        if (Phase != JoinPhase.Contacting || HostPublicKey is not null)
         {
             return;
         }
@@ -79,7 +80,7 @@ public sealed class JoinAttempt
         HostPublicKey = (byte[])hostPublicKey.Clone();
     }
 
-    /// <summary>True when this is the key of the host this client joined, so another host under the same code is not taken for it.</summary>
+    /// <summary>True when this is the key of the host this client asked to join, so another host under the same code is not taken for it.</summary>
     public bool JoinedWith(byte[] hostPublicKey) => HostPublicKey.AsSpan().SequenceEqual(hostPublicKey);
 
     public void AwaitDecision(AdmissionDeadline? deadline = null)

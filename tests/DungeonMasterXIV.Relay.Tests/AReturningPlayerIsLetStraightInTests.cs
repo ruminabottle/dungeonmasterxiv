@@ -12,7 +12,7 @@ public sealed class AReturningPlayerIsLetStraightInTests
         var known = Guid.NewGuid();
         var relay = new LoopbackRelay();
         var host = relay.Connect("host", new SessionCapabilities(
-            ResolveRelink: claimed => claimed == known.ToString("D")
+            ResolveRelink: claimed => claimed.FindIn([known]) is not null
                 ? new RelinkClaim(true, "Ysera", known)
                 : RelinkClaim.None,
             LetReturningPlayersIn: () => true));

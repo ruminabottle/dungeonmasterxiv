@@ -9,7 +9,7 @@ namespace DungeonMasterXIV.Net;
 internal sealed class InboundWiring(
     AdmissionControl admissions,
     SessionResources resources,
-    Func<string?, RelinkClaim> resolveRelink,
+    Func<ParticipantClaim, RelinkClaim> resolveRelink,
     RosterBroadcast roster,
     HostStream stream,
     ISessionTransportLog log,
@@ -27,7 +27,7 @@ internal sealed class InboundWiring(
                 OnHello: admissions.OfferHostKey,
                 OnJoinRequest: (key, envelope) =>
                 {
-                    if (admissions.OpenJoinRequest(key, envelope) is not { } details)
+                    if (admissions.OpenJoinRequest(key, envelope) is not { } opened)
                     {
                         return;
                     }
@@ -35,9 +35,9 @@ internal sealed class InboundWiring(
                     var request = admissions.AdmitToTheQueue(
                         key,
                         now,
-                        DisplayName.OrNone(details.DisplayName),
-                        resolveRelink(details.ParticipantId),
-                        details.Audiences ?? false);
+                        DisplayName.OrNone(opened.Details.DisplayName),
+                        resolveRelink(opened.Claim),
+                        opened.Details.Audiences ?? false);
 
                     if (request is not null && admissions.LetsInAutomatically(request))
                     {

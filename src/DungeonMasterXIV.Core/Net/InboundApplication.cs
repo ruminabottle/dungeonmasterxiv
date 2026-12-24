@@ -81,9 +81,9 @@ internal static class InboundApplication
                     return null;
                 }
 
-                if (attempt.Phase == JoinPhase.Admitted && !attempt.JoinedWith(hostPublicKey))
+                if (!attempt.JoinedWith(hostPublicKey))
                 {
-                    if (attempt.Resuming)
+                    if (attempt.Phase == JoinPhase.AwaitingDecision || attempt.Resuming)
                     {
                         attempt.Fail(SessionFailure.HostGone);
                     }

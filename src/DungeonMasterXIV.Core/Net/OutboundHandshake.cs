@@ -170,7 +170,7 @@ internal sealed class OutboundHandshake
         var details = new JoinDetails
         {
             DisplayName = _joinDisplayName.WasStated ? _joinDisplayName.Value : null,
-            ParticipantId = _claimedParticipantId?.ToString("D"),
+            Proofs = ParticipantProof.ListFor(_claimedParticipantId, code, keys.PublicKey, hostPublicKey),
             Audiences = true,
         };
 

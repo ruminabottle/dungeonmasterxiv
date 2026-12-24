@@ -6,7 +6,7 @@ using Xunit;
 
 namespace DungeonMasterXIV.Relay.Tests;
 
-/// <summary>A campaign's next session has the same code, so a player from the last one is recognised.</summary>
+/// <summary>A campaign's next session has the same code, so a player from the last one is recognised without sending their id.</summary>
 public sealed class AReturningPlayerIsRecognisedNextSessionTests
 {
     [Fact]
@@ -43,6 +43,7 @@ public sealed class AReturningPlayerIsRecognisedNextSessionTests
         player.RequestJoin(code, DisplayName.OrNone("Ysera"), memory.IdFor(code));
         relay.RunUntil(() => host.Admissions.Pending.Count == 1);
         var request = host.Admissions.Pending[0];
+        AssertTheRequestCarriesOnlyProofs(relay, host);
         host.Admit(request.PeerCode, asClaimed: true);
         relay.RunUntil(() => player.Join.Phase == JoinPhase.Admitted);
         memory.Remember(code, player.Join.ParticipantId!.Value);
@@ -50,5 +51,17 @@ public sealed class AReturningPlayerIsRecognisedNextSessionTests
         host.StopHosting(DateTimeOffset.UtcNow);
         player.Membership.Leave();
         return request;
+    }
+
+    private static void AssertTheRequestCarriesOnlyProofs(LoopbackRelay relay, SessionCoordinator host)
+    {
+        var sent = relay.Seen
+            .Select(frame => EnvelopeCodec.TryDecode(frame, out var envelope) ? envelope! : null)
+            .Last(envelope => envelope?.Type == WireMessageType.JoinRequest)!;
+        var key = host.HostKeys!.DeriveSharedKey(sent.PublicKey!, host.Host.Code!.Value);
+        var details = JoinDetailsCodec.TryOpen(key, sent)!;
+
+        Assert.Null(details.ParticipantId);
+        Assert.Equal(ParticipantProof.ListLength, details.Proofs!.Count);
     }
 }

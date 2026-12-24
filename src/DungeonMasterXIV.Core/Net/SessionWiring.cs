@@ -70,7 +70,7 @@ internal sealed class SessionWiring
 
     internal RelayLink Link { get; }
 
-    internal Func<string?, RelinkClaim> ResolveRelink { get; }
+    internal Func<ParticipantClaim, RelinkClaim> ResolveRelink { get; }
 
     internal AdmissionControl Admissions { get; }
 

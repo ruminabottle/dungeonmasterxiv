@@ -36,7 +36,7 @@ public sealed class SessionCoordinator
         Membership = _parts.Membership;
     }
 
-    private readonly Func<string?, RelinkClaim> _resolveRelink;
+    private readonly Func<ParticipantClaim, RelinkClaim> _resolveRelink;
     private readonly ISessionTransportLog _log;
     private readonly AdmissionControl _admissions;
     private readonly SessionWiring _parts;
@@ -240,10 +240,10 @@ public sealed class SessionCoordinator
 
     public void Tick(TimeSpan sinceLastTick, DateTimeOffset now)
     {
-        var wasAdmitted = Join.Phase == JoinPhase.Admitted;
+        var before = Join.Phase;
         TickSession(sinceLastTick, now);
-        MembershipJustEnded = wasAdmitted && Join.Phase != JoinPhase.Admitted;
-        if (MembershipJustEnded)
+        MembershipJustEnded = before == JoinPhase.Admitted && Join.Phase != JoinPhase.Admitted;
+        if (MembershipJustEnded || (before == JoinPhase.AwaitingDecision && Join.Phase == JoinPhase.Failed))
         {
             SynchroniseTransport();
         }
