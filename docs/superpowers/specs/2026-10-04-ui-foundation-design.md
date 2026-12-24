@@ -109,7 +109,8 @@ draws itself in the theme. It never reads session state. Behaviour stays in the 
 | `ActionRow` | Buttons in a row. Primary has a `Gold` edge, secondary a `RuleStrong` edge. Danger has `Danger` text and edge and asks for confirmation on the first press. |
 | `RosterRow` | `Speaker`, `RoleBadge`, and the word "away" in `TextMuted` while disconnected. |
 | `CodeDisplay` | The session code in `Title` at 20, with a Copy button (session-layer R-1.3i). |
-| `EmptyState` | What will appear here and how to make it appear, in one or two lines. |
+| `EmptyState` | What will appear here and how to make it appear, in one or two lines, with an optional button. |
+| `FieldLabel` | An input's name in `Meta` `TextMuted` on its own line, above the full-width input. |
 | `RailButton` | An icon with a tooltip. Lit (`SurfaceRaised` with a `Gold` edge) while its window is open. |
 | `Section` | A `Title` small-caps label over a `RuleSoft` rule, optionally collapsible. |
 
@@ -181,7 +182,7 @@ stays offered at session end and is never buried (product-overview Session panel
 - Grouped into `Section`s: **You** (display name, window restore), **Connection** (relay address,
   policy link), **Campaigns** (storage), **Stored data** (relink memory).
 - Warnings become `Banner`s.
-- **No copy changes.** Existing wording carries spec obligations (session-layer R-1.7a and the honest
+- **No copy changes,** apart from those listed in `2026-10-05-docked-panel-design.md` §2. Existing wording carries spec obligations (session-layer R-1.7a and the honest
   limitations in product-overview).
 
 ### 5. The stream on the wire: membership, the DM's own lines, public rolls

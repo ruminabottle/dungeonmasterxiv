@@ -31,7 +31,7 @@ internal sealed class RelinkMemoryView
 
         if (remembered.Count == 0)
         {
-            ImGui.TextWrapped("Your client is not storing any participant ids right now.");
+            ImGui.TextWrapped("No saved sessions to rejoin.");
             return;
         }
 

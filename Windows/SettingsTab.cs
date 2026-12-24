@@ -18,7 +18,6 @@ internal sealed class SettingsTab
     private readonly Func<Campaign?> _currentCampaign;
     private readonly Action<Campaign> _saveCampaign;
 
-    private readonly string _schemaVersionLabel;
     private readonly RelinkMemoryView _relinkMemory;
     private readonly CampaignStorageView _campaignStorage;
 
@@ -60,7 +59,6 @@ internal sealed class SettingsTab
         _relinkMemory = new RelinkMemoryView(
             () => _configurationStore.Configuration.Settings.Relink,
             _configurationStore.Save);
-        _schemaVersionLabel = $"Settings schema version {configurationStore.Configuration.Version}";
     }
 
     public void Draw()
@@ -71,7 +69,7 @@ internal sealed class SettingsTab
         DrawDisplayNameSetting(settings);
 
         var restore = settings.RestoreWindowState;
-        if (ImGui.Checkbox("Reopen windows where I left them", ref restore))
+        if (ImGui.Checkbox("Reopen the panel where I left it", ref restore))
         {
             settings.RestoreWindowState = restore;
             _configurationStore.Save();
@@ -90,12 +88,6 @@ internal sealed class SettingsTab
 
         Section.Heading(_fonts, "Stored data");
         _relinkMemory.Draw();
-
-        ImGui.Spacing();
-        using (_fonts.Meta.Push())
-        {
-            ImGui.TextColored(Palette.TextMuted, _schemaVersionLabel);
-        }
     }
 
     private void DrawDisplayNameSetting(PluginSettings settings)
@@ -111,7 +103,7 @@ internal sealed class SettingsTab
         }
 
         var effective = CampaignDisplayName.Or(campaign, characterName);
-        ImGui.TextUnformatted($"You will join as: {effective.Value}");
+        ImGui.TextUnformatted($"Others see you as: {effective.Value}");
 
         var stored = CampaignDisplayName.Stored(campaign);
         if (stored.Length > 0 && !DisplayName.TryParse(stored, out _))
@@ -126,12 +118,14 @@ internal sealed class SettingsTab
 
         var typed = CampaignDisplayName.ToPreFill(campaign, carriedOverDefault, characterName);
 
+        FieldLabel.Draw(_fonts, "Name others see");
+
         if (noCampaign)
         {
             ImGui.BeginDisabled();
         }
 
-        var edited = ImGui.InputText("Name others see", ref typed, DisplayName.MaxUtf8Bytes);
+        var edited = ImGui.InputText("##display-name", ref typed, DisplayName.MaxUtf8Bytes);
 
         if (noCampaign)
         {
@@ -153,7 +147,8 @@ internal sealed class SettingsTab
     private void DrawRelaySetting(PluginSettings settings)
     {
         var address = settings.RelayAddress;
-        if (ImGui.InputText("Relay address", ref address, 256))
+        FieldLabel.Draw(_fonts, "Relay address");
+        if (ImGui.InputText("##relay-address", ref address, 256))
         {
             settings.RelayAddress = address;
             _configurationStore.Save();

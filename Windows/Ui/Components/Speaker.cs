@@ -51,6 +51,9 @@ internal static class Speaker
             ImGui.SameLine(target);
         }
 
+        // The time ends exactly at a card's wrap position, where rounding would otherwise split it in two.
+        ImGui.PushTextWrapPos(-1f);
         ImGui.TextColored(Palette.TextMuted, time);
+        ImGui.PopTextWrapPos();
     }
 }
