@@ -182,7 +182,7 @@ public sealed class Fight
         }
 
         Remember(TurnEnd.Passed);
-        _order.JumpTo(combatant, _order.PlaceAfter(ActingId));
+        _order.JumpTo(combatant, PlaceFor(combatant, _order.PlaceAfter(ActingId)));
         BeginTurn(id);
         return Commit();
     }
@@ -203,10 +203,18 @@ public sealed class Fight
         }
 
         var shown = ShownOnReturnTo(past);
+        var hiddenActed = HiddenActs;
         _order.Restore(past, acting);
         ActingId = past.ActingId;
         TurnId = past.TurnId;
         Round = past.Round;
+
+        // Players' screens stay as they are, so the order and who has gone do too.
+        if (shown is not null && shown == Shown && (HiddenActs || (hiddenActed && shown.TurnId == TurnId)))
+        {
+            Follow(shown.ChangedSince(past.Combatants, _order.All));
+        }
+
         Shown = shown;
         return returning is null ? Commit(past.ActingId) : Commit();
     }
@@ -285,18 +293,22 @@ public sealed class Fight
 
     private bool IsCurrent(Guid id, Guid turnId) => ActingId == id && TurnId == turnId;
 
+    private bool HiddenActs => _order.Find(ActingId) is { Hidden: true };
+
     private bool HasRoomFor(int count) => _order.All.Count + count <= MaxCombatants;
 
     private bool HasCharacterOf(string seat) => _order.All.Any(combatant => combatant.CharacterOf == seat);
 
     private Guid Add(string name, Func<Combatant, Combatant> describe)
     {
+        // Someone removed during a hidden turn is still in players' sight, and was there first.
+        var known = HiddenActs && Shown is { } shown ? _order.All.Concat(shown.Combatants) : _order.All;
         var added = describe(new Combatant
         {
             Id = Guid.NewGuid(),
             BaseName = name,
             JustAdded = Phase == FightPhase.Running,
-            AddedAs = _order.All.Select(combatant => combatant.AddedAs).DefaultIfEmpty().Max() + 1,
+            AddedAs = known.Select(combatant => combatant.AddedAs).DefaultIfEmpty().Max() + 1,
         });
         _order.Place(added);
         return added.Id;
@@ -324,7 +336,13 @@ public sealed class Fight
 
         _order.Remove(combatant.Id);
         _order.Place(changed);
-        _order.CountIfAddedAbove(combatant.Id, ActingId, firstNumber: !combatant.HadNumber);
+
+        // During a hidden turn, someone in sight is judged by the shown turn instead.
+        if (combatant.Hidden || !HiddenActs)
+        {
+            _order.CountIfAddedAbove(combatant.Id, ActingId, firstNumber: !combatant.HadNumber);
+        }
+
         return Commit();
     }
 
@@ -341,7 +359,7 @@ public sealed class Fight
     {
         var next = _order.UpNext();
 
-        if (next is null && _order.AnyoneCanAct)
+        while (next is null && _order.AnyoneCanAct)
         {
             Round++;
             _order.StartRound();
@@ -355,8 +373,21 @@ public sealed class Fight
             return;
         }
 
-        _order.Begin(next, _order.ComingIn.Contains(next.Id) ? place : _order.EndOfOrder);
+        _order.Begin(next, _order.ComingIn.Contains(next.Id) ? PlaceFor(next, place) : _order.EndOfOrder);
         BeginTurn(next.Id);
+    }
+
+    // Players expect someone coming in to follow the turn they were shown, not a hidden one.
+    private int PlaceFor(Combatant next, int place)
+    {
+        if (next.Hidden)
+        {
+            return place;
+        }
+
+        return ActingId is null ? _order.PlaceAfterGoneInSight()
+            : Shown is { } shown && shown.TurnId != TurnId ? _order.PlaceAfter(shown)
+            : place;
     }
 
     private void BeginTurn(Guid id)
@@ -394,17 +425,32 @@ public sealed class Fight
     /// <summary>Settles names and the shown turn after a change, and publishes the new list.</summary>
     private bool Commit(params Guid[] cameIntoSight)
     {
-        UpdateShown();
+        UpdateShown(cameIntoSight);
         CombatantNames.Settle(_order, cameIntoSight, Shown);
-        UpdateShown();
+        UpdateShown(cameIntoSight);
         Combatants = [.. _order.All];
         return true;
     }
 
-    private void UpdateShown()
+    private void UpdateShown(IReadOnlyCollection<Guid> revealed)
     {
-        Shown = _order.Find(ActingId) is { Hidden: false } acting
-            ? new ShownTurn(TurnId, Round, acting.Id, [.. _order.All.Where(combatant => !combatant.Hidden)])
-            : Shown?.Refresh(_order.All, Round);
+        if (_order.Find(ActingId) is { Hidden: false } acting)
+        {
+            Shown = new ShownTurn(TurnId, Round, acting.Id, [.. _order.All.Where(combatant => !combatant.Hidden)]);
+        }
+        else if (Shown is { } shown)
+        {
+            var change = shown.Refresh(_order.All, Round, HiddenActs, revealed);
+            Shown = change.Shown;
+            Follow(change);
+        }
+    }
+
+    private void Follow(ShownChange change)
+    {
+        if (_order.Follow(change, Round))
+        {
+            Round = change.Shown.Round;
+        }
     }
 }

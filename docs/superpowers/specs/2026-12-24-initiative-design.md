@@ -159,6 +159,24 @@ clue they may get.**
   the view moves on, and the DM's row says "hidden after this turn". **(call)**
 - **One exception to "only a pause":** when a hidden enemy opens the fight, players see "Round 1" with
   nobody acting. No earlier turn exists to stay on.
+- **Two more cases are accepted.** If every combatant players can see is out of the fight, hidden ones may
+  use up whole rounds, and the round number players see can then skip. And when the DM jumps to a hidden
+  combatant, those passed over lose their turn as with any jump, even if players were shown them as next.
+- **The order must not give a hidden enemy away either:**
+  - Combatants players can see are placed by comparing with each other only. A hidden number never decides
+    where they go. Hidden ones are placed against everyone.
+  - While a hidden combatant acts, anyone in sight who is added, or whose number changes, is placed as if
+    the shown turn were still going on. Someone added above it counts as having gone, and someone added
+    below it is still to go. A correction still never costs a turn. If no turn has been shown yet, everyone
+    is still to go.
+  - Someone brought back from defeated keeps the turn they had not taken, as on any other turn.
+  - Someone who takes their turn next goes right after the shown combatant, and still acts as soon as the
+    hidden turn ends.
+  - If a hidden enemy has already opened the next round and one of these changes leaves someone in sight
+    with a turn in the shown round, that round goes on until they have gone. The DM sees the round go back
+    by one. Whoever has already gone in the new round does not go in it again.
+  - If a player's combatant is removed and added again while the old one is still shown, players see the new
+    one only when their view moves on.
 - **Only DM-owned combatants can be hidden,** and handing one to a player reveals it. This keeps one
   view for all players. **(call)**
 

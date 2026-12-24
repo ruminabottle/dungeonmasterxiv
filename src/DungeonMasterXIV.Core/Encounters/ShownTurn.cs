@@ -11,24 +11,70 @@ public sealed record ShownTurn(Guid TurnId, int Round, Guid ActingId, IReadOnlyL
     public Combatant Combatant => Combatants.First(combatant => combatant.Id == ActingId);
 
     /// <summary>Takes in what has changed in players' sight, but not that this turn has ended.</summary>
-    internal ShownTurn Refresh(IReadOnlyList<Combatant> all, int round)
+    internal ShownChange Refresh(
+        IReadOnlyList<Combatant> all, int round, bool hiddenActs, IReadOnlyCollection<Guid> revealed)
     {
         var seen = Combatants.ToDictionary(combatant => combatant.Id);
-        var others = all.Where(now => !now.Hidden && now.Id != ActingId).ToList();
-        var order = new TurnOrder(others.Select(now => AsSeen(now, seen.GetValueOrDefault(now.Id), round)), []);
-        PutActing(order, all);
+        var others = all
+            .Where(now => !now.Hidden && now.Id != ActingId)
+            .Select(now => AsSeen(now, seen.GetValueOrDefault(now.Id), round))
+            .ToList();
+        var renumbered = others.Where(now => IsNew(now) || seen[now.Id].Number != now.Number).ToList();
+        var acting = ActingAsSeen(all);
 
-        foreach (var now in others)
+        // In the order Back places them: as they stood, then those added since.
+        var toPlace = renumbered
+            .Where(now => hiddenActs && !now.Deferring)
+            .Where(now => !IsNew(now) || (now.JustAdded && !revealed.Contains(now.Id)))
+            .Concat(acting.Number != Combatant.Number ? [acting] : [])
+            .OrderBy(now => IsNew(now) ? Combatants.Count + now.AddedAs : IndexOf(now.Id))
+            .ToList();
+
+        var order = new TurnOrder(others.Except(toPlace), []);
+        if (!toPlace.Contains(acting))
         {
-            var was = seen.GetValueOrDefault(now.Id);
-            if (was is null || was.Number != now.Number)
-            {
-                order.CountIfAddedAbove(now.Id, ActingId, firstNumber: was is not { HadNumber: true });
-            }
+            order.Insert(PlaceOfActing(order, all, acting), acting);
         }
 
-        return this with { Combatants = [.. order.All] };
+        toPlace.ForEach(order.Place);
+
+        if (hiddenActs)
+        {
+            renumbered.ForEach(now => order.CountIfAddedAbove(
+                now.Id, ActingId, firstNumber: IsNew(now) || !seen[now.Id].HadNumber));
+        }
+
+        return new ShownChange(
+            this with { Combatants = [.. order.All] },
+            [.. toPlace.Where(now => now.Id != ActingId).Select(now => now.Id)],
+            [.. renumbered.Select(now => now.Id)],
+            [.. others.Where(now => !now.Defeated && !IsNew(now) && seen[now.Id].Defeated).Select(now => now.Id)]);
+
+        bool IsNew(Combatant now) => !seen.ContainsKey(now.Id);
     }
+
+    /// <summary>What players have seen change since an earlier turn that Back returns to.</summary>
+    internal ShownChange ChangedSince(IReadOnlyList<Combatant> past, IReadOnlyList<Combatant> all)
+    {
+        var before = past.ToDictionary(combatant => combatant.Id);
+        var others = Combatants.Where(now => now.Id != ActingId).ToList();
+        var renumbered = others
+            .Where(now => !before.TryGetValue(now.Id, out var was) || was.Number != now.Number)
+            .ToList();
+        var revived = others.Where(now => !now.Defeated && before.TryGetValue(now.Id, out var was) && was.Defeated);
+
+        var inOrder = Combatants.Where(now => !now.Deferring).Select(now => now.Id).ToList();
+        var really = all.Where(now => now is { Hidden: false, Deferring: false }).Select(now => now.Id).ToList();
+        var moved = !really.Intersect(inOrder).SequenceEqual(inOrder.Intersect(really));
+
+        return new ShownChange(
+            this,
+            moved ? inOrder : [],
+            [.. renumbered.Select(now => now.Id)],
+            [.. revived.Select(now => now.Id)]);
+    }
+
+    private int IndexOf(Guid id) => Combatants.TakeWhile(combatant => combatant.Id != id).Count();
 
     // Who has gone is kept from this turn: a hidden turn can start a round, or be jumped to.
     private Combatant AsSeen(Combatant now, Combatant? was, int round) => now with
@@ -37,11 +83,10 @@ public sealed record ShownTurn(Guid TurnId, int Round, Guid ActingId, IReadOnlyL
         JustAdded = was?.JustAdded ?? now.JustAdded,
     };
 
-    private void PutActing(TurnOrder order, IReadOnlyList<Combatant> all)
+    private Combatant ActingAsSeen(IReadOnlyList<Combatant> all)
     {
         var was = Combatant;
-        var now = all.FirstOrDefault(combatant => combatant.Id == ActingId);
-        var acting = now is null ? was : was with
+        return all.FirstOrDefault(combatant => combatant.Id == ActingId) is not { } now ? was : was with
         {
             Number = now.Number,
             HadNumber = now.HadNumber,
@@ -50,30 +95,24 @@ public sealed record ShownTurn(Guid TurnId, int Round, Guid ActingId, IReadOnlyL
             NameNumber = now.Hidden ? was.NameNumber : now.NameNumber,
             Defeated = was.Defeated && now.Defeated,
         };
-
-        if (now is { Hidden: false, Deferring: false })
-        {
-            order.Insert(all.TakeWhile(combatant => combatant.Id != ActingId).Count(other => !other.Hidden), acting);
-        }
-        else if (acting.Number != was.Number)
-        {
-            order.Place(acting);
-        }
-        else
-        {
-            order.Insert(PlaceKept(order, acting), acting);
-        }
     }
 
-    /// <summary>After those who were above it, and after anyone who has since been placed there by number.</summary>
-    private int PlaceKept(TurnOrder order, Combatant acting)
+    /// <summary>Its real place while it has one. Otherwise after those who were above it.</summary>
+    private int PlaceOfActing(TurnOrder order, IReadOnlyList<Combatant> all, Combatant acting)
     {
-        var numbers = Combatants.ToDictionary(combatant => combatant.Id, combatant => combatant.Number);
-        var above = Combatants.TakeWhile(combatant => combatant.Id != ActingId).Select(c => c.Id).ToHashSet();
         var inOrder = order.All.Take(order.EndOfOrder).ToList();
-        var place = inOrder.FindLastIndex(other => above.Contains(other.Id) && HasStayed(other)) + 1;
+        if (all.Any(now => now.Id == ActingId && now is { Hidden: false, Deferring: false }))
+        {
+            var above = all.TakeWhile(now => now.Id != ActingId).Select(now => now.Id).ToHashSet();
+            return inOrder.Count(other => above.Contains(other.Id));
+        }
 
-        while (place < inOrder.Count && !HasStayed(inOrder[place]) && TurnOrder.IsLower(acting, inOrder[place]))
+        var numbers = Combatants.ToDictionary(combatant => combatant.Id, combatant => combatant.Number);
+        var wereAbove = Combatants.Take(IndexOf(ActingId)).Select(combatant => combatant.Id).ToHashSet();
+        var place = inOrder.FindLastIndex(other => wereAbove.Contains(other.Id) && HasStayed(other)) + 1;
+
+        while (place < inOrder.Count && inOrder[place].Number is not null
+            && !HasStayed(inOrder[place]) && TurnOrder.IsLower(acting, inOrder[place]))
         {
             place++;
         }
@@ -83,3 +122,10 @@ public sealed record ShownTurn(Guid TurnId, int Round, Guid ActingId, IReadOnlyL
         bool HasStayed(Combatant other) => numbers.TryGetValue(other.Id, out var number) && number == other.Number;
     }
 }
+
+/// <summary>The shown turn after a change, and whom the real order has to treat as players expect.</summary>
+internal sealed record ShownChange(
+    ShownTurn Shown,
+    IReadOnlyList<Guid> Placed,
+    IReadOnlyList<Guid> Renumbered,
+    IReadOnlyList<Guid> Revived);

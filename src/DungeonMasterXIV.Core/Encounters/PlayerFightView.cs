@@ -27,9 +27,14 @@ public static class PlayerFightView
             return new FightView(FightViewPhase.Running, 1, null, null, first, Rows(waiting, seat));
         }
 
-        var next = NextOf(shown.Combatants, fight.ComingIn.Where(id => id != shown.ActingId));
+        // Someone removed and added again would otherwise appear twice.
+        var character = shown.Combatant.CharacterOf;
+        var seen = shown.Combatants
+            .Where(c => c.Id == shown.ActingId || character is null || c.CharacterOf != character)
+            .ToList();
+        var next = NextOf(seen, fight.ComingIn.Where(id => id != shown.ActingId));
         return new FightView(
-            FightViewPhase.Running, shown.Round, shown.TurnId, shown.ActingId, next, Rows(shown.Combatants, seat));
+            FightViewPhase.Running, shown.Round, shown.TurnId, shown.ActingId, next, Rows(seen, seat));
     }
 
     private static List<Combatant> InSight(Fight fight) =>
@@ -38,13 +43,14 @@ public static class PlayerFightView
     private static Guid? NextOf(IEnumerable<Combatant> combatants, IEnumerable<Guid> comingIn)
     {
         var order = new TurnOrder(combatants, comingIn);
-        if (order.UpNext() is { } next)
+        var next = order.UpNext();
+        while (next is null && order.AnyoneCanAct)
         {
-            return next.Id;
+            order.StartRound();
+            next = order.UpNext();
         }
 
-        order.StartRound();
-        return order.UpNext()?.Id;
+        return next?.Id;
     }
 
     private static List<FightViewRow> Rows(IEnumerable<Combatant> combatants, string seat) =>

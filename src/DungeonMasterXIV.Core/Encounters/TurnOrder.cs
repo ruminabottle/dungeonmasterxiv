@@ -41,12 +41,111 @@ internal sealed class TurnOrder
     public void Insert(int place, Combatant combatant) => _all.Insert(place, combatant);
 
     /// <summary>Puts a combatant just before the first one with a lower number.</summary>
+    /// <remarks>Hidden numbers never decide where a visible one goes among the others players see.</remarks>
     public void Place(Combatant combatant)
     {
         var end = EndOfOrder;
-        var index = _all.FindIndex(0, end, other => IsLower(other, combatant));
-        _all.Insert(index < 0 ? end : index, combatant);
+        var index = _all.FindIndex(
+            0, end, other => (combatant.Hidden || !other.Hidden) && IsLower(other, combatant));
+        PlaceBefore(index < 0 ? end : index, combatant);
     }
+
+    /// <summary>Puts a combatant before this place, and before any lower hidden ones just above it.</summary>
+    private void PlaceBefore(int place, Combatant combatant)
+    {
+        for (var i = place - 1; i >= 0 && _all[i].Hidden; i--)
+        {
+            place = IsLower(_all[i], combatant) ? i : place;
+        }
+
+        _all.Insert(place, combatant);
+    }
+
+    /// <summary>Makes the real order treat those just changed as players expect from the shown turn.</summary>
+    /// <returns>Whether the shown round has to go on, because someone in sight still has a turn in it.</returns>
+    public bool Follow(ShownChange change, int round)
+    {
+        var seen = change.Shown.Combatants;
+        foreach (var id in seen.Select(combatant => combatant.Id).Reverse().Where(change.Placed.Contains))
+        {
+            if (!IsInSight(id))
+            {
+                continue;
+            }
+
+            var placed = Find(id)!;
+            _all.Remove(placed);
+            var next = seen.SkipWhile(other => other.Id != id).Skip(1).FirstOrDefault(other => IsInSight(other.Id));
+            PlaceBefore(next is null ? EndOfOrder : IndexOf(next.Id), placed);
+        }
+
+        if (round > change.Shown.Round)
+        {
+            foreach (var id in change.Renumbered)
+            {
+                Replace(Find(id)! with { JustAdded = false });
+            }
+
+            return round == change.Shown.Round + 1 && ReopenRound(change);
+        }
+
+        foreach (var was in seen.Where(was => was.JustAdded && change.Renumbered.Contains(was.Id)))
+        {
+            Replace(Find(was.Id)! with { HasGone = was.HasGone });
+        }
+
+        return false;
+    }
+
+    // Whoever has gone in the new round already does not go in it again.
+    private bool ReopenRound(ShownChange change)
+    {
+        var seen = change.Shown.Combatants.ToDictionary(combatant => combatant.Id);
+        var owed = change.Renumbered.Where(id => seen[id].JustAdded).Concat(change.Revived)
+            .Where(id => seen[id] is { Defeated: false } was && (was.Deferring || !was.HasGone))
+            .ToHashSet();
+        if (Find(change.Shown.ActingId) is { Hidden: false, Deferring: true, Defeated: false } acting)
+        {
+            owed.Add(acting.Id);
+        }
+
+        if (owed.Count == 0)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < _all.Count; i++)
+        {
+            var now = _all[i];
+            var was = now.Hidden ? null : seen.GetValueOrDefault(now.Id);
+            _all[i] = now with
+            {
+                GoneEarly = now.HasGone || now is { Hidden: true, Deferring: true },
+                HasGone = !owed.Contains(now.Id) && (was is not { Defeated: true } || was.HasGone),
+                JustAdded = was is { JustAdded: true },
+            };
+        }
+
+        return true;
+    }
+
+    /// <summary>Where someone goes who comes in while a hidden turn follows the shown one.</summary>
+    public int PlaceAfter(ShownTurn shown)
+    {
+        if (IsInSight(shown.ActingId))
+        {
+            return IndexOf(shown.ActingId) + 1;
+        }
+
+        var above = shown.Combatants.TakeWhile(other => other.Id != shown.ActingId);
+        return IndexOf(above.LastOrDefault(other => IsInSight(other.Id))?.Id) + 1;
+    }
+
+    /// <summary>Where someone in sight goes who comes in when nobody was acting.</summary>
+    public int PlaceAfterGoneInSight() =>
+        _all.FindLastIndex(combatant => combatant is { Hidden: false, HasGone: true }) + 1;
+
+    private bool IsInSight(Guid id) => Find(id) is { Hidden: false, Deferring: false };
 
     public bool MoveWithinTie(Guid id, bool up)
     {
@@ -95,7 +194,7 @@ internal sealed class TurnOrder
     {
         for (var i = 0; i < _all.Count; i++)
         {
-            _all[i] = _all[i] with { HasGone = false, JustAdded = false };
+            _all[i] = _all[i] with { HasGone = _all[i].GoneEarly, GoneEarly = false, JustAdded = false };
         }
     }
 
@@ -163,8 +262,8 @@ internal sealed class TurnOrder
             {
                 Deferring = was.Deferring,
                 HasGone = was.HasGone,
+                GoneEarly = was.GoneEarly,
                 JustAdded = was.JustAdded,
-                HadNumber = was.HadNumber || current.Number is not null,
             };
             var target = was.Deferring || was.Number == current.Number ? _all : moved;
             target.Add(restored);
@@ -174,13 +273,15 @@ internal sealed class TurnOrder
         {
             Deferring = false,
             HasGone = false,
+            GoneEarly = false,
             JustAdded = true,
-            HadNumber = combatant.Number is not null,
         }));
 
         moved.ForEach(Place);
-        moved.ForEach(combatant =>
-            CountIfAddedAbove(combatant.Id, acting.Id, firstNumber: !numberedBefore.Contains(combatant.Id)));
+        foreach (var combatant in moved.Where(combatant => combatant.Hidden || !acting.Hidden))
+        {
+            CountIfAddedAbove(combatant.Id, acting.Id, firstNumber: !numberedBefore.Contains(combatant.Id));
+        }
 
         _comingIn.Clear();
         _comingIn.AddRange(past.ComingIn.Where(id => Find(id) is not null));
