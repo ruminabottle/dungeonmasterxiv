@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
+using DungeonMasterXIV.Encounters;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Seals the roster, closing notices and stream lines to each admitted member and sends them.</summary>
+/// <summary>Seals the roster, closing notices, stream lines and fight views to each admitted member and sends them.</summary>
 internal sealed class RosterBroadcast
 {
     private readonly RelayLink _link;
@@ -85,6 +86,22 @@ internal sealed class RosterBroadcast
         }
     }
 
+    /// <summary>Sends one member their view of the fight; false when it could not be handed to the relay link.</summary>
+    public bool PublishFightTo(AdmittedPeer peer, FightView view)
+    {
+        if (_host.Keys() is not { } keys || _host.Code() is not { } code || !_link.IsReadyToSend)
+        {
+            return false;
+        }
+
+        return SealTo(
+            peer,
+            SessionContentCodec.Encode(new SessionContent { Fight = view }),
+            WireEnvelope.AssociatedDataFor(code, WireMessageType.SessionPayload),
+            keys,
+            code);
+    }
+
     /// <summary>Splits catch-up lines so no sealed frame nears the relay's 64 KiB message limit.</summary>
     private static IEnumerable<List<StreamLine>> Batches(IReadOnlyList<StreamLine> lines)
     {
@@ -122,7 +139,7 @@ internal sealed class RosterBroadcast
         }
     }
 
-    private void SealTo(AdmittedPeer peer, byte[] plaintext, byte[] associatedData, SessionKeyExchange keys, SessionCode code)
+    private bool SealTo(AdmittedPeer peer, byte[] plaintext, byte[] associatedData, SessionKeyExchange keys, SessionCode code)
     {
         if (peer.PublicKey is not { } peerKey)
         {
@@ -130,7 +147,7 @@ internal sealed class RosterBroadcast
                 $"Roster broadcast skipped participant {peer.PeerCode.Value}: no public key, so the "
                 + "host cannot address them. They remain admitted and will hear nothing from this "
                 + "or any later broadcast.");
-            return;
+            return false;
         }
 
         byte[] shared;
@@ -145,10 +162,11 @@ internal sealed class RosterBroadcast
                 $"Roster broadcast skipped participant {peer.PeerCode.Value}: their public key "
                 + "will not import, so no shared key can be derived. They remain admitted and "
                 + "will hear nothing from this or any later broadcast.");
-            return;
+            return false;
         }
 
         var sealedPayload = SessionCipher.Seal(shared, plaintext, associatedData);
         _link.Send(EnvelopeCodec.Encode(WireEnvelope.ForSessionPayload(code, sealedPayload)));
+        return true;
     }
 }

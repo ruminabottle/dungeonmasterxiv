@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DungeonMasterXIV.Encounters;
 
 namespace DungeonMasterXIV.Net;
 
@@ -12,6 +14,9 @@ public static class SessionContentCodec
     private static readonly JsonSerializerOptions Options = new()
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+
+        // The default escapes for HTML, which this never reaches, and can make a name six times as long.
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     private static SessionContent Vetted(
@@ -30,6 +35,8 @@ public static class SessionContentCodec
             Rolling = content.Rolling,
             Audience = content.Audience,
             Audiences = content.Audiences,
+            Fight = VettedFight(content.Fight),
+            FightRequest = content.FightRequest is { } request && Enum.IsDefined(request.Kind) ? request : null,
         };
     }
 
@@ -66,6 +73,25 @@ public static class SessionContentCodec
         var kept = entries.Where(line => line.TryToEntry(out _)).ToList();
         dropped = entries.Count - kept.Count;
         return kept;
+    }
+
+    private static FightView? VettedFight(FightView? fight)
+    {
+        if (fight is null || !Enum.IsDefined(fight.Phase))
+        {
+            return null;
+        }
+
+        var rows = (fight.Rows ?? [])
+            .Where(row => row is not null)
+            .DistinctBy(row => row.Id)
+            .Take(FightView.MaxRows)
+            .Select(row => row with { Name = DisplayName.OrNone(row.Name).Value })
+            .ToList();
+
+        return fight with { ActingId = Shown(fight.ActingId), NextId = Shown(fight.NextId), Rows = rows };
+
+        Guid? Shown(Guid? id) => rows.Exists(row => row.Id == id) ? id : null;
     }
 
     public static byte[] Encode(SessionContent content)

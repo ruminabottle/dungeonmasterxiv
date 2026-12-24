@@ -57,10 +57,11 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - The DM adds monsters by name, how many, bonus, and Hidden. **+ Add** also lists players at the table
   who are not in the fight.
 - "Goblin × 2" becomes Goblin 1 and Goblin 2. One monster gets no number unless the name is taken.
-- **Numbers must not give a hidden monster away (call).** Visible monsters are numbered without gaps,
-  counting only visible ones. Hidden monsters take the numbers after them and are renumbered on the
-  DM's screen when that is needed. A revealed monster keeps its number if that leaves no gap, and
-  otherwise takes the next visible number.
+- **Names must not give a hidden monster away (call).** Players see the names they would see if the
+  hidden monsters did not exist. A revealed monster is named as if the DM had just added it: "Goblin"
+  if it is the only one players can see, then "Goblin 2". Names players can see do not change. On the
+  DM's screen, a hidden monster keeps its name while that exact name is free, or while players are still
+  shown it under that name. Otherwise it takes the first free one.
 - **Limits (call):** 50 combatants, 20 per add, names up to 32 characters cleaned like a display name,
   and a bonus from -99 to +99. A full view must fit well inside the relay's 64 KiB message.
 
@@ -101,11 +102,16 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - A player can end the turn of a combatant they own. The DM can end any turn.
 - **Jump** starts any combatant's turn now. The round and order stay as they are. Everyone above them
   then counts as having gone this round, and everyone below as not. Jumping to someone deferring places
-  them right after the interrupted turn. **(call)**
+  them right after the interrupted turn, or, while a hidden combatant acts, right after the one players are
+  shown. Hidden ones who had gone, the interrupted one included, do not go again. **(call)**
 - **Back** returns to the turn that was really taken before. **(call)**
-  - It restores that turn's order, round, deferrals, and who had gone.
+  - It restores that turn's order, round, deferrals, and who had gone. Anyone added since is still to go,
+    even above the current turn. This is the same with or without hidden enemies, and players may see the
+    view change.
   - It keeps later edits to numbers, names, hidden, defeated, and who is in the fight. Anyone added, or
-    whose number changed, since then is placed by number.
+    whose number changed, since then is placed by number. That does not change who has gone, with one
+    exception: someone who counted as gone only because they were added above the current turn, and has
+    since been corrected to below it, is still to go. So Back can give a turn, but never take one away.
   - **It undoes the click that ended the turn.** If that was marking the combatant defeated or removing
     it, that is undone too, so Back fixes a misclick.
   - It passes over turns whose combatant has since been defeated or removed in some other way.
@@ -147,7 +153,8 @@ clue they may get.**
   until the view moves on. It looks the same whether a hidden enemy is acting or the connection is slow.
   Deferring works the same way with "Deferring…", and players see the deferral only when their view
   moves on.
-- **Back** restores the shown turn of the turn it returns to.
+- **Back** restores the shown turn of the turn it returns to. If that shown combatant has since been hidden,
+  removed or defeated, the view stays on the turn it shows now.
 - **While a hidden combatant acts, the shown turn is frozen.** If the combatant being shown is defeated,
   removed or hidden, players see that only when their view moves on, like a deferral. Without the hidden
   enemy the view would have moved on at once, so showing it would be a clue. Other visible changes, such
@@ -159,6 +166,26 @@ clue they may get.**
   the view moves on, and the DM's row says "hidden after this turn". **(call)**
 - **One exception to "only a pause":** when a hidden enemy opens the fight, players see "Round 1" with
   nobody acting. No earlier turn exists to stay on.
+- **Two more cases are accepted.** If every combatant players can see is out of the fight, hidden ones may
+  use up whole rounds, and the round number players see can then skip. And when the DM jumps to a hidden
+  combatant, those passed over lose their turn as with any jump, even if players were shown them as next.
+- **The order must not give a hidden enemy away either:**
+  - Combatants players can see are placed by comparing with each other only. A hidden number never decides
+    where they go. Hidden ones are placed against everyone.
+  - While a hidden combatant acts, anyone in sight who is added, or whose number changes, is placed as if
+    the shown turn were still going on. Someone added above it counts as having gone, and someone added
+    below it is still to go. A correction still never costs a turn. If no turn has been shown yet, everyone
+    is still to go.
+  - Someone brought back from defeated keeps the turn they had not taken, as on any other turn.
+  - Revealing someone never changes whether they have gone.
+  - Someone who takes their turn next goes right after the shown combatant, and still acts as soon as the
+    hidden turn ends.
+  - Once a hidden enemy has opened the next round, the round players see is over for everyone, and the DM's
+    round never goes back by itself. Anyone in sight who is added, brought back from defeated, or renumbered
+    then acts in the new round, and players see its first visible combatant as next. The accepted cost: a
+    newcomer who could have acted at the end of the old round waits for the new one.
+  - If a player's combatant is removed and added again while the old one is still shown, players see the new
+    one only when their view moves on.
 - **Only DM-owned combatants can be hidden,** and handing one to a player reveals it. This keeps one
   view for all players. **(call)**
 

@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DungeonMasterXIV.Chat;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Checks a member's chat message or roll and sends it to the host sealed, holding it while the path is down.</summary>
+/// <summary>Checks a member's chat message, roll or fight request and sends it to the host sealed, holding it while the path is down.</summary>
 internal sealed class MemberMessage
 {
     public const string NotInASession = "You're not in a session. Start or join one first.";
@@ -68,6 +69,21 @@ internal sealed class MemberMessage
         return null;
     }
 
+    /// <summary>Queues a fight request for the host; false when there is no session to send it to.</summary>
+    public bool Request(FightRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_code() is null || _sessionKey() is null)
+        {
+            return false;
+        }
+
+        _waiting.Enqueue(new SessionContent { FightRequest = request });
+        Flush();
+        return true;
+    }
+
     public void Flush()
     {
         while (_waiting.Count > 0 && !_pathDown() && _code() is { } code && _sessionKey() is { } key)
@@ -79,6 +95,7 @@ internal sealed class MemberMessage
         }
     }
 
+    /// <summary>Drops everything waiting; returns how many there were, which the player is told.</summary>
     public int Abandon()
     {
         var undelivered = _waiting.Count;

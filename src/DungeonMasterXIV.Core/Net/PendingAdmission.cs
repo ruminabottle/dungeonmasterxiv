@@ -11,7 +11,8 @@ public sealed class PendingAdmission
         RelinkClaim relink = default,
         byte[]? joinerPublicKey = null,
         DisplayName displayName = default,
-        bool supportsAudiences = false)
+        bool supportsAudiences = false,
+        bool supportsFights = false)
     {
         PeerCode = peerCode;
         Deadline = deadline;
@@ -19,6 +20,7 @@ public sealed class PendingAdmission
         JoinerPublicKey = joinerPublicKey;
         DisplayName = displayName;
         SupportsAudiences = supportsAudiences;
+        SupportsFights = supportsFights;
     }
 
     public DisplayName DisplayName { get; }
@@ -36,6 +38,8 @@ public sealed class PendingAdmission
     public byte[]? JoinerPublicKey { get; }
 
     public bool SupportsAudiences { get; }
+
+    public bool SupportsFights { get; }
 
     public TimeSpan RemainingAt(DateTimeOffset now) => Deadline.RemainingAt(now);
 

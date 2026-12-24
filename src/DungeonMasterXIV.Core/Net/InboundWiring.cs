@@ -12,6 +12,7 @@ internal sealed class InboundWiring(
     Func<ParticipantClaim, RelinkClaim> resolveRelink,
     RosterBroadcast roster,
     HostStream stream,
+    HostFight fight,
     ISessionTransportLog log,
     Action onReclaimed,
     Action onReclaimRefused,
@@ -37,12 +38,14 @@ internal sealed class InboundWiring(
                         now,
                         DisplayName.OrNone(opened.Details.DisplayName),
                         resolveRelink(opened.Claim),
-                        opened.Details.Audiences ?? false);
+                        opened.Details.Audiences ?? false,
+                        opened.Details.Fights ?? false);
 
                     if (request is not null && admissions.LetsInAutomatically(request))
                     {
-                        admissions.Admit(request.PeerCode, asClaimed: true);
+                        var returned = admissions.Admit(request.PeerCode, asClaimed: true);
                         roster.Publish();
+                        fight.Joined(returned);
                         stream.Announce(StreamEventKind.Joined, request.PeerCode, string.Empty, now);
                     }
                 },
@@ -59,6 +62,7 @@ internal sealed class InboundWiring(
 
                     roster.Publish();
                     roster.PublishEntriesTo(resumed.Peer, missed);
+                    fight.Resumed(resumed.Peer);
                     if (admissions.DropLines.Returned(resumed.Peer))
                     {
                         stream.Announce(StreamEventKind.Reconnected, resumed.Peer, string.Empty, now);
@@ -75,6 +79,10 @@ internal sealed class InboundWiring(
 
                     Said(peer, content, now);
                     Rolled(peer, content, now);
+                    if (content.FightRequest is { } request)
+                    {
+                        fight.Receive(peer, request, now);
+                    }
 
                     if (content.Leaving is true)
                     {
