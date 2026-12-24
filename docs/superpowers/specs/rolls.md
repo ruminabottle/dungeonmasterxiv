@@ -119,7 +119,9 @@ deep, or a pool that expands without bound.
 - **Every die is reported individually and as a total.** This is an audit property, not a display
   nicety: a log showing totals alone is unfalsifiable, and no test or person could catch a bad roller.
 - **A DM does not roll on behalf of a participant.** A DM rolling for an NPC is the DM's own roll and
-  is ordinary; a roll attributed to a player but produced elsewhere is forbidden.
+  is ordinary; a roll attributed to a player but produced elsewhere is forbidden. The one exception is
+  initiative: the DM can roll for players who have not (initiative R-3.3). That puts a number in the
+  tracker only, and never a roll in the stream or the log under the player's name.
 - **The plugin subscribes to no chat-read event at all.** "Not a chat logger" is a property of the
   build rather than a promise: there is no code path that reads what anyone says in game.
 
@@ -492,6 +494,10 @@ player's is retention, not recording.
 the panel unless the player switches them on. The default has two halves and a build can fail either:
 echoing nothing by default fails, and echoing everything by default fails.
 
+**The echo is not built yet.** Turn alerts are (initiative R-3.10). They are separate lines, also on by
+default, with their own setting. The echo's settings do not reach them, and theirs does not reach the
+echo.
+
 - The reason: **the panel is for acting, not watching.** A player reads the game and should not have to
   keep a second window in view to follow their table. Mechanics are terse and are the part worth never
   missing; dialogue would dominate a main chat log that has no tab to contain it.
@@ -518,7 +524,7 @@ echoing nothing by default fails, and echoing everything by default fails.
 
 **Acceptance criteria**
 - **A-2.9** With the echo on, a session event in its default scope appears in the player's game chat;
-  with the echo off, nothing is written there.
+  with the echo off, no session event is written there. Turn alerts are not part of the echo.
 - **A-2.9b** The echo prints with a chat type that appears as a selectable option in the game's
   chat-filter UI. A build printing with a type the player cannot filter on fails. Needs the game
   running.
@@ -772,7 +778,8 @@ campaign-scoped names before they have met the concept.
 - **Success/failure resolution.** Deferred, not a non-goal. No target-number concept is built, and the
   grammar must not introduce one as a side effect.
 - **Player-to-player privacy.** Deliberate; see R-2.6.
-- Initiative ordering belongs to the initiative area, even though initiative is rolled here.
+- Initiative belongs to the initiative area. A player's initiative roll still appears in the stream as an
+  ordinary public roll (initiative R-3.3).
 - **Dice animation** is wanted and deferred, so it does not arrive as polish.
 
 ## Reference

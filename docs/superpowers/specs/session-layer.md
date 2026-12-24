@@ -84,7 +84,8 @@ state of any kind (product-overview D-2).
   state.
 - A session may have an **Assistant** co-DM. An Assistant can run combat, roll for DM-controlled
   combatants and reveal hidden rolls, but **cannot end the session, admit or remove participants, or
-  approve a relink**. An Assistant runs the table; only the DM controls who is at it.
+  approve a relink**. An Assistant runs the table; only the DM controls who is at it. Their rights in
+  combat are not built yet: until they are, an Assistant sees an encounter as a player does.
 
 **Acceptance criteria**
 - **A-1.2** A player entering the code causes the DM to see a prompt identifying the requester by
@@ -859,7 +860,7 @@ recognises them instead, at the admission prompt.**
 - **A clean end saves too**, so ending a session normally never loses the last changes.
 - **An encounter is saved as it stands and resumes as it stands**: its combatants, order, current turn,
   round and HP. Saving never ends or discards an encounter; ending one stays explicit (initiative
-  R-3.1).
+  R-3.1). The earlier turns that Back returns to are not saved (initiative R-3.11).
 - **An interrupted write never costs the last good save.** A crash during a write leaves the previous
   save readable.
 
