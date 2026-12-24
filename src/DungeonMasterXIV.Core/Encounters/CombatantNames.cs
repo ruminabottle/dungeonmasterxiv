@@ -33,7 +33,8 @@ internal static class CombatantNames
         return kept + suffix;
     }
 
-    /// <summary>Numbers those who just came into sight, then the hidden ones. Names already in sight stay.</summary>
+    /// <summary>Names those who just came into sight, then the hidden ones. Names already in sight stay.</summary>
+    /// <remarks>A newcomer keeps the number they arrive with if it is free. Hidden names never count.</remarks>
     public static void Settle(TurnOrder order, IReadOnlyCollection<Guid> cameIntoSight, ShownTurn? shown)
     {
         var all = order.All.OrderBy(combatant => combatant.AddedAs).ToList();
@@ -50,13 +51,9 @@ internal static class CombatantNames
 
         foreach (var newcomer in all.Where(c => !c.Hidden).Except(inSight))
         {
-            var needsNone = newcomer.NameNumber is null
-                && !taken.Contains(newcomer.BaseName)
-                && !inSight.Any(c => SameName(c, newcomer));
-            var named = newcomer with
-            {
-                NameNumber = needsNone ? null : FirstFree(newcomer.BaseName, 1, taken),
-            };
+            var named = IsFree(newcomer.BaseName, newcomer.NameNumber ?? 1, taken)
+                ? newcomer
+                : newcomer with { NameNumber = FirstFree(newcomer.BaseName, 1, taken) };
             order.Replace(named);
             inSight.Add(named);
             taken.Add(named.Name);
@@ -83,10 +80,13 @@ internal static class CombatantNames
     }
 
     // A name without a number counts as the first.
+    private static bool IsFree(string baseName, int number, HashSet<string> taken) =>
+        !taken.Contains(Numbered(baseName, number)) && !(number == 1 && taken.Contains(baseName));
+
     private static int FirstFree(string baseName, int from, HashSet<string> taken)
     {
         var number = from;
-        while (taken.Contains(Numbered(baseName, number)) || (number == 1 && taken.Contains(baseName)))
+        while (!IsFree(baseName, number, taken))
         {
             number++;
         }

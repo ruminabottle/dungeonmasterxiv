@@ -57,10 +57,10 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - The DM adds monsters by name, how many, bonus, and Hidden. **+ Add** also lists players at the table
   who are not in the fight.
 - "Goblin × 2" becomes Goblin 1 and Goblin 2. One monster gets no number unless the name is taken.
-- **Numbers must not give a hidden monster away (call).** Visible monsters are numbered without gaps,
-  counting only visible ones. Hidden monsters take the numbers after them and are renumbered on the
-  DM's screen when that is needed. A revealed monster keeps its number if that leaves no gap, and
-  otherwise takes the next visible number.
+- **Names must not give a hidden monster away (call).** Players see the names they would see if the
+  hidden monsters did not exist. A revealed monster is named as if the DM had just added it: "Goblin"
+  if it is the only one players can see, then "Goblin 2". Names players can see do not change. Hidden
+  monsters take the numbers after the visible ones, and are renumbered on the DM's screen when needed.
 - **Limits (call):** 50 combatants, 20 per add, names up to 32 characters cleaned like a display name,
   and a bonus from -99 to +99. A full view must fit well inside the relay's 64 KiB message.
 

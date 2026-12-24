@@ -220,8 +220,13 @@ public sealed class Fight
             return false;
         }
 
-        _order.Replace(combatant with { Hidden = hidden });
-        return hidden ? Commit() : Commit(id);
+        if (!hidden)
+        {
+            return Reveal(combatant);
+        }
+
+        _order.Replace(combatant with { Hidden = true });
+        return Commit();
     }
 
     public bool SetDefeated(Guid id, bool defeated)
@@ -260,9 +265,22 @@ public sealed class Fight
             return false;
         }
 
-        var revealed = seat is not null && combatant.Hidden;
-        _order.Replace(combatant with { OwnerSeat = seat, Hidden = combatant.Hidden && !revealed });
-        return revealed ? Commit(id) : Commit();
+        var handed = combatant with { OwnerSeat = seat };
+        if (seat is not null && combatant.Hidden)
+        {
+            return Reveal(handed);
+        }
+
+        _order.Replace(handed);
+        return Commit();
+    }
+
+    // Its number counted other hidden ones, so it is named afresh, unless players still see its old name.
+    private bool Reveal(Combatant combatant)
+    {
+        var seen = Shown?.Combatant is { } shown && shown.Id == combatant.Id ? shown.NameNumber : null;
+        _order.Replace(combatant with { Hidden = false, NameNumber = seen });
+        return Commit(combatant.Id);
     }
 
     private bool IsCurrent(Guid id, Guid turnId) => ActingId == id && TurnId == turnId;
