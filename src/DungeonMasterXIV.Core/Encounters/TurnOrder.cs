@@ -124,12 +124,14 @@ internal sealed class TurnOrder
         }
     }
 
-    /// <summary>Someone added this round has gone if they stand above the current turn.</summary>
-    public void CountIfAddedAbove(Guid id, Guid? actingId)
+    /// <summary>Someone added this round has gone if their first number puts them above the current turn.</summary>
+    /// <remarks>A later correction can give that turn back, but never take one away.</remarks>
+    public void CountIfAddedAbove(Guid id, Guid? actingId, bool firstNumber)
     {
         if (actingId is not null && Find(id) is { JustAdded: true } added)
         {
-            Replace(added with { HasGone = IndexOf(id) < IndexOf(actingId) });
+            var above = IndexOf(id) < IndexOf(actingId);
+            Replace(added with { HasGone = above && (firstNumber || added.HasGone) });
         }
     }
 
@@ -154,20 +156,23 @@ internal sealed class TurnOrder
                 Deferring = was.Deferring,
                 HasGone = was.HasGone,
                 JustAdded = was.JustAdded,
+                HadNumber = was.HadNumber || current.Number is not null,
             };
             var target = was.Deferring || was.Number == current.Number ? _all : moved;
             target.Add(restored);
         }
 
-        moved.ForEach(Place);
-
-        var added = now.Values.OrderBy(combatant => combatant.AddedAs).ToList();
-        foreach (var combatant in added)
+        moved.AddRange(now.Values.OrderBy(combatant => combatant.AddedAs).Select(combatant => combatant with
         {
-            Place(combatant with { Deferring = false, HasGone = false, JustAdded = true });
-        }
+            Deferring = false,
+            HasGone = false,
+            JustAdded = true,
+            HadNumber = combatant.Number is not null,
+        }));
 
-        added.ForEach(combatant => CountIfAddedAbove(combatant.Id, acting.Id));
+        // Numbers given or changed since count as if this turn had been the first to see them.
+        moved.ForEach(Place);
+        moved.ForEach(combatant => CountIfAddedAbove(combatant.Id, acting.Id, firstNumber: true));
 
         _comingIn.Clear();
         _comingIn.AddRange(past.ComingIn.Where(id => Find(id) is not null));

@@ -24,6 +24,9 @@ public sealed record Combatant
 
     public int? Number { get; init; }
 
+    /// <summary>Has been given a number at some point, even if the DM has since cleared it.</summary>
+    public bool HadNumber { get; init; }
+
     public bool SetByDm { get; init; }
 
     public bool Hidden { get; init; }
@@ -35,7 +38,7 @@ public sealed record Combatant
     /// <summary>True from the moment its turn begins until the round ends.</summary>
     public bool HasGone { get; init; }
 
-    /// <summary>Added during the current round and yet to act, so its place decides whether it has gone.</summary>
+    /// <summary>Added during the current round and yet to act, so its first place decides whether it has gone.</summary>
     public bool JustAdded { get; init; }
 
     /// <summary>Rises with each combatant added; it orders those without a number.</summary>

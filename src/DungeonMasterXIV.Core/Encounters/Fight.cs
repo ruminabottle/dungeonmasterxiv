@@ -309,7 +309,12 @@ public sealed class Fight
             return false;
         }
 
-        var changed = combatant with { Number = number, SetByDm = setByDm };
+        var changed = combatant with
+        {
+            Number = number,
+            HadNumber = combatant.HadNumber || number is not null,
+            SetByDm = setByDm,
+        };
 
         if (combatant.Deferring || combatant.Number == number)
         {
@@ -319,7 +324,7 @@ public sealed class Fight
 
         _order.Remove(combatant.Id);
         _order.Place(changed);
-        _order.CountIfAddedAbove(combatant.Id, ActingId);
+        _order.CountIfAddedAbove(combatant.Id, ActingId, firstNumber: !combatant.HadNumber);
         return Commit();
     }
 
