@@ -55,6 +55,11 @@ public sealed class CampaignFileArchive : ICampaignArchive
         }
 
         var path = Path.Combine(_directory.FullName, name);
+        if (CampaignFileName.IsCampaignFileName(name) && File.Exists(path + TemporarySuffix))
+        {
+            File.Delete(path + TemporarySuffix);
+        }
+
         if (!File.Exists(path))
         {
             return false;
