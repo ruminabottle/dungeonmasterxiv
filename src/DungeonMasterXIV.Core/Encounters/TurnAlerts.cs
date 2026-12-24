@@ -10,9 +10,12 @@ public sealed record TurnAlert(string Text, bool HasSound);
 /// <summary>Works out from the players' view when to tell this player that a fight starts, or that they are next or up.</summary>
 public sealed class TurnAlerts
 {
+    // Far more turns than Back can return to.
+    private const int MaxTurns = 4 * FightHistory.Capacity;
+
     private readonly HashSet<Guid> _fight = [];
 
-    private readonly HashSet<Guid?> _turns = [null];
+    private readonly Queue<Guid> _turns = new();
 
     private readonly HashSet<Standing> _told = [];
 
@@ -73,7 +76,7 @@ public sealed class TurnAlerts
             _told.Clear();
 
             // Back to an earlier turn: what was true until now is no news.
-            if (!_turns.Add(_turn) && _standing is { } still)
+            if (IsEarlierTurn(_turn) && _standing is { } still)
             {
                 _told.Add(still);
             }
@@ -94,6 +97,23 @@ public sealed class TurnAlerts
         return new TurnAlert(
             standing.IsActing ? TurnLine(acting!, hasSeveral) : NextLine(next!, acting, hasSeveral),
             HasSound: true);
+    }
+
+    /// <summary>Whether this turn was shown before, remembering it if not. Nobody acting yet always counts as before.</summary>
+    private bool IsEarlierTurn(Guid? turn)
+    {
+        if (turn is not { } id || _turns.Contains(id))
+        {
+            return true;
+        }
+
+        _turns.Enqueue(id);
+        if (_turns.Count > MaxTurns)
+        {
+            _turns.Dequeue();
+        }
+
+        return false;
     }
 
     private static string TurnLine(FightViewRow acting, bool hasSeveral) =>
