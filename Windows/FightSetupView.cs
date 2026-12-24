@@ -50,34 +50,43 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
         var nameOnOneLine = available - fields - hiddenWidth - addWidth - (2f * gap);
         var oneLine = nameOnOneLine >= 28f * Metrics.Step;
 
+        // Placed by hand: SameLine would carry an input's text baseline over and push the next label down.
+        var next = ImGui.GetCursorScreenPos();
+        var edited = false;
+        var nameWidth = oneLine ? nameOnOneLine : available - fields;
         using (ImRaii.Group())
         {
             FieldLabel.Draw(fonts, "Add a monster");
-            ImGui.SetNextItemWidth(oneLine ? nameOnOneLine : available - fields);
-            if (ImGui.InputText("##monster-name", ref _name, DisplayName.MaxUtf8Bytes))
-            {
-                _refusal = null;
-            }
+            ImGui.SetNextItemWidth(nameWidth);
+            edited |= ImGui.InputText("##monster-name", ref _name, DisplayName.MaxUtf8Bytes);
         }
 
-        ImGui.SameLine();
+        next.X += nameWidth + gap;
+        ImGui.SetCursorScreenPos(next);
         using (ImRaii.Group())
         {
             FieldLabel.Draw(fonts, "How many");
             ImGui.SetNextItemWidth(countWidth);
-            ImGui.InputInt("##monster-count", ref _count, 0);
+            edited |= ImGui.InputInt("##monster-count", ref _count, 0);
         }
 
-        ImGui.SameLine();
+        next.X += countWidth + gap;
+        ImGui.SetCursorScreenPos(next);
         using (ImRaii.Group())
         {
             FieldLabel.Draw(fonts, "Bonus");
-            _bonus.Draw("##monster-bonus");
+            edited |= _bonus.Draw("##monster-bonus");
+        }
+
+        if (edited)
+        {
+            _refusal = null;
         }
 
         if (oneLine)
         {
-            ImGui.SameLine();
+            next.X += BonusField.Width + gap;
+            ImGui.SetCursorScreenPos(next);
             using (ImRaii.Group())
             {
                 DrawNoLabel();
@@ -126,7 +135,11 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
 
     private void DrawHiddenAndAdd(IReadOnlyFight fight)
     {
-        ImGui.Checkbox("Hidden", ref _hidden);
+        if (ImGui.Checkbox("Hidden", ref _hidden))
+        {
+            _refusal = null;
+        }
+
         ImGui.SameLine();
         if (!ActionRow.Primary("Add"))
         {

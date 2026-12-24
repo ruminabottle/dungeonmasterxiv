@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Net;
 
@@ -184,10 +185,17 @@ internal static class FightText
     /// <summary>Why these monsters cannot be added, or null when they can.</summary>
     public static string? AddRefusal(string name, int count, int? bonus, int alreadyIn) =>
         string.IsNullOrWhiteSpace(name) ? "Give it a name."
-        : !DisplayName.TryParse(name, out _) ? "That name can't be used."
+        : !DisplayName.TryParse(name, out _) ? NameRefusal(name.Trim())
         : count is < 1 or > Fight.MaxPerAdd ? $"Add 1 to {Fight.MaxPerAdd} at a time."
         : bonus is null ? BonusRange
         : FullRefusal(count, alreadyIn);
+
+    private static string NameRefusal(string name) =>
+        DisplayName.IsReserved(name) ? "That name is kept for the DM."
+        : new StringInfo(name).LengthInTextElements > DisplayName.MaxLength
+            || Encoding.UTF8.GetByteCount(name) >= DisplayName.MaxUtf8Bytes
+            ? $"That name is too long. Use up to {DisplayName.MaxLength} characters."
+        : "Names can use letters, numbers, spaces and - ' . only.";
 
     public static string? FullRefusal(int count, int alreadyIn)
     {

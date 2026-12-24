@@ -22,6 +22,9 @@ internal sealed class CombatantMenu(HostFight host, UiFonts fonts, Action<Guid> 
 
     private bool _opening;
 
+    /// <summary>Rises each time something is chosen, which closes the menu and uncovers what lay under it.</summary>
+    public int Choices { get; private set; }
+
     /// <summary>Opens the menu the next time it is drawn. It stays with this combatant wherever their row moves.</summary>
     public void Open(Combatant combatant)
     {
@@ -50,11 +53,12 @@ internal sealed class CombatantMenu(HostFight host, UiFonts fonts, Action<Guid> 
             return;
         }
 
-        using (fonts.Title.Push())
+        using (fonts.ForHeading(fonts.Title, combatant.Name).Push())
         {
             FittedText.Draw(new NamedLine(string.Empty, combatant.Name, string.Empty), 60f * Metrics.Step, Palette.GoldLabel);
         }
 
+        var revision = host.Revision;
         DrawNumber(combatant);
         ImGui.Separator();
         DrawTurn(fight, combatant);
@@ -64,6 +68,11 @@ internal sealed class CombatantMenu(HostFight host, UiFonts fonts, Action<Guid> 
         if (ImGui.MenuItem("Remove"))
         {
             remove(combatant.Id);
+            Choices++;
+        }
+        else if (host.Revision != revision)
+        {
+            Choices++;
         }
     }
 

@@ -32,6 +32,13 @@ internal sealed class InitiativeTab
 
     private readonly CombatantMenu _menu;
 
+    /// <summary>Holds back Reveal and "Yes, remove", which can turn up under a menu that has just closed or a row that has moved.</summary>
+    private readonly PressGuard<(int MenuChoices, int Reveals)> _uncoveredGuard = new();
+
+    private TimeSpan _now;
+
+    private int _reveals;
+
     private IReadOnlyFight? _fight;
 
     private FightPhase? _phase;
@@ -61,9 +68,12 @@ internal sealed class InitiativeTab
     public void Follow()
     {
         _bonus.Sync(_coordinator.SessionStarts);
-        _card.Follow(_coordinator.CurrentFightView);
 
         var fight = _coordinator.Fight.Current;
+        _now = TimeSpan.FromMilliseconds(Environment.TickCount64);
+        _card.Follow(fight, _coordinator.CurrentFightView, _menu.Choices, _now);
+        _uncoveredGuard.Watch((_menu.Choices, _reveals), _now);
+
         if (!ReferenceEquals(fight, _fight))
         {
             _fight = fight;
@@ -211,8 +221,9 @@ internal sealed class InitiativeTab
                 numberWidth,
                 withActions: true);
 
-            if (pressed == InitiativeRowPress.Reveal)
+            if (pressed == InitiativeRowPress.Reveal && _uncoveredGuard.Allows(_now))
             {
+                _reveals++;
                 _coordinator.Fight.SetHidden(combatant.Id, false);
             }
             else if (pressed == InitiativeRowPress.Menu)
@@ -275,7 +286,7 @@ internal sealed class InitiativeTab
     private bool Confirm(string question, string yes)
     {
         ImGui.TextWrapped(question);
-        var confirmed = ActionRow.Edged(yes, Palette.Danger, Palette.Danger);
+        var confirmed = ActionRow.Edged(yes, Palette.Danger, Palette.Danger) && _uncoveredGuard.Allows(_now);
         ImGui.SameLine();
         if (ActionRow.Secondary("Cancel") || confirmed)
         {

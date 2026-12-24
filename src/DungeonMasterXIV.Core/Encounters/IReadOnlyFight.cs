@@ -16,6 +16,8 @@ public interface IReadOnlyFight
 
     Guid? NextId { get; }
 
+    Guid TurnId { get; }
+
     ShownTurn? Shown { get; }
 
     IReadOnlyList<Guid> ComingIn { get; }

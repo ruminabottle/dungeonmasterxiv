@@ -24,6 +24,18 @@ internal sealed class FightCardView
 
     private readonly InitiativeBonus _bonus;
 
+    private readonly PressGuard<(Guid Turn, int MenuChoices)> _nextGuard = new();
+
+    private readonly PressGuard<int> _backGuard = new();
+
+    private readonly PressGuard<(Guid? Turn, int Deferring)> _playerGuard = new();
+
+    private readonly PressGuard<Guid?> _rollGuard = new();
+
+    private TimeSpan _now;
+
+    private int _timesBack;
+
     private AskedOfFight? _asked;
 
     /// <summary>The view a request could not be sent from; the reason shows until the view changes.</summary>
@@ -37,9 +49,15 @@ internal sealed class FightCardView
         _bonus = bonus;
     }
 
-    /// <summary>Drops what this player asked for once their view shows it happened. Runs even when the tab is not shown.</summary>
-    public void Follow(FightView view)
+    /// <summary>Notes when turns begin, and drops what this player asked for once their view shows it. Runs even when the tab is not shown.</summary>
+    public void Follow(IReadOnlyFight? fight, FightView view, int menuChoices, TimeSpan now)
     {
+        _now = now;
+        _nextGuard.Watch((fight?.TurnId ?? Guid.Empty, menuChoices), now);
+        _backGuard.Watch(_timesBack, now);
+        _playerGuard.Watch((view.TurnId, FightText.DeferringOf(view).Count), now);
+        _rollGuard.Watch(FightText.ToRoll(view)?.Id, now);
+
         if (_asked is { } asked && !FightText.IsPending(asked, view))
         {
             _asked = null;
@@ -80,12 +98,15 @@ internal sealed class FightCardView
             return;
         }
 
-        if (row.Button("‹ Back", unavailable: fight.CanGoBack ? null : "No earlier turn to go back to"))
+        if (row.Button("‹ Back", unavailable: fight.CanGoBack ? null : "No earlier turn to go back to")
+            && _backGuard.Allows(_now))
         {
             host.Back();
+            _timesBack++;
         }
 
-        if (row.Button("Next turn ›", primary: true, unavailable: fight.NextId is null ? "Nobody can act" : null))
+        if (row.Button("Next turn ›", primary: true, unavailable: fight.NextId is null ? "Nobody can act" : null)
+            && _nextGuard.Allows(_now))
         {
             host.Next();
         }
@@ -128,12 +149,12 @@ internal sealed class FightCardView
 
         if (acting is not null)
         {
-            if (row.Button("Defer"))
+            if (row.Button("Defer") && _playerGuard.Allows(_now))
             {
                 Ask(view, FightRequestKind.Defer, acting.Id);
             }
 
-            if (row.Button("End my turn", primary: true))
+            if (row.Button("End my turn", primary: true) && _playerGuard.Allows(_now))
             {
                 Ask(view, FightRequestKind.EndTurn, acting.Id);
             }
@@ -171,7 +192,7 @@ internal sealed class FightCardView
             var label = FightText.OwnsSeveral(view)
                 ? FittedText.Fit(new NamedLine("Take ", deferring[0].Name, "'s turn next"), Card.InnerWidth() - padding)
                 : "Take my turn next";
-            if (row.Button($"{label}###come-in", primary: true))
+            if (row.Button($"{label}###come-in", primary: true) && _playerGuard.Allows(_now))
             {
                 Ask(view, FightRequestKind.TakeTurnNext, deferring[0].Id);
             }
@@ -179,7 +200,7 @@ internal sealed class FightCardView
             return;
         }
 
-        if (row.Button("Take a turn next", primary: true))
+        if (row.Button("Take a turn next", primary: true) && _playerGuard.Allows(_now))
         {
             ImGui.OpenPopup("##come-in-who");
         }
@@ -212,7 +233,7 @@ internal sealed class FightCardView
         {
             ActionRow.Unavailable("Roll###roll", FightText.BonusRange);
         }
-        else if (ActionRow.Primary($"Roll {InitiativeRoll.Expression(bonus)}###roll"))
+        else if (ActionRow.Primary($"Roll {InitiativeRoll.Expression(bonus)}###roll") && _rollGuard.Allows(_now))
         {
             Ask(_coordinator.CurrentFightView, FightRequestKind.Roll, combatant.Id, InitiativeRoll.Make(_dice, bonus));
         }
@@ -261,13 +282,7 @@ internal sealed class FightCardView
     {
         var text = line.ToString();
         var width = Card.InnerWidth();
-        if (text.Any(letter => letter > 'ÿ' && !char.IsPunctuation(letter)))
-        {
-            FittedText.Draw(line, width, Palette.GoldBright);
-            return;
-        }
-
-        using (_fonts.Code.Push())
+        using (_fonts.ForHeading(_fonts.Code, text).Push())
         {
             if (ImGui.CalcTextSize(text).X <= width)
             {
@@ -276,7 +291,7 @@ internal sealed class FightCardView
             }
         }
 
-        using var title = _fonts.Title.Push();
+        using var smaller = _fonts.ForHeading(_fonts.Title, text).Push();
         FittedText.Draw(line, width, Palette.GoldBright);
     }
 }

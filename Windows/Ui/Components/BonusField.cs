@@ -15,13 +15,16 @@ internal sealed class BonusField
 
     public void Reset() => _typed = FightText.Bonus(0);
 
-    public void Draw(string id)
+    /// <summary>Draws the box; returns true the frame it is edited.</summary>
+    public bool Draw(string id)
     {
         ImGui.SetNextItemWidth(Width);
-        ImGui.InputText(id, ref _typed, 8, ImGuiInputTextFlags.CharsDecimal | ImGuiInputTextFlags.AutoSelectAll);
+        var edited = ImGui.InputText(id, ref _typed, 8, ImGuiInputTextFlags.CharsDecimal | ImGuiInputTextFlags.AutoSelectAll);
         if (ImGui.IsItemDeactivated() && Value is { } bonus)
         {
             _typed = FightText.Bonus(bonus);
         }
+
+        return edited;
     }
 }
