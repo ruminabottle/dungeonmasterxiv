@@ -407,6 +407,7 @@ public sealed class Fight : IReadOnlyFight
             return;
         }
 
+        _order.PassOverDefeated(next);
         _order.Begin(next, _order.ComingIn.Contains(next.Id) ? PlaceFor(next, place) : _order.EndOfOrder);
         BeginTurn(next.Id);
     }

@@ -177,6 +177,21 @@ internal sealed class TurnOrder
         return next?.Id;
     }
 
+    /// <summary>Counts the defeated whose place comes before this turn as gone, so whoever is brought back waits for the next round.</summary>
+    /// <remarks>A hidden turn passes over only hidden ones, because players do not see their screens move on.</remarks>
+    public void PassOverDefeated(Combatant next)
+    {
+        var end = _comingIn.Contains(next.Id) ? 0 : next.Deferring ? EndOfOrder : IndexOf(next.Id);
+        for (var i = 0; i < end; i++)
+        {
+            _all[i] = IsPassed(_all[i]) ? _all[i] with { HasGone = true } : _all[i];
+        }
+
+        _comingIn.RemoveAll(id => IsPassed(Find(id)!));
+
+        bool IsPassed(Combatant other) => other.Defeated && (other.Hidden || !next.Hidden);
+    }
+
     public void StartRound()
     {
         for (var i = 0; i < _all.Count; i++)

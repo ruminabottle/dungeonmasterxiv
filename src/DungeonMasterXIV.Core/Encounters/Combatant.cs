@@ -35,7 +35,7 @@ public sealed record Combatant
 
     public bool Deferring { get; init; }
 
-    /// <summary>True from the moment its turn begins until the round ends.</summary>
+    /// <summary>True until the round ends, from when its turn begins or its place is passed over while it is defeated.</summary>
     public bool HasGone { get; init; }
 
     /// <summary>Added during the current round and yet to act, so its first place decides whether it has gone.</summary>

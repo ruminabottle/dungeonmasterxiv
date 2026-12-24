@@ -122,7 +122,20 @@ happened. The plugin listing already advertises initiative, and nothing implemen
   - It passes over a deferral that handed the turn straight back, which is not a turn of its own.
   - It reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
 - Removing the current combatant, or marking it defeated, starts the next turn. **(call)**
-- If nobody can act, there is no current turn and the DM sees "Nobody left to act". **(call)**
+- **Someone brought back from defeated acts at their place in the order.** If that place has already passed
+  this round, they wait for it next round. Mara (21) was defeated in round 1. In round 2 the DM brings
+  them back during Goblin's turn (15): Eli (14) is next, and Mara acts at 21 in round 3.
+  - A place passes when a turn starts for someone after it. So marking the wrong combatant defeated and
+    undoing it before the next turn starts changes nothing.
+  - If they had already acted this round, they do not act again.
+  - If it was their own turn, marking them defeated ended it. Undoing that from the row only clears the
+    mark. **Back** returns the turn, before or after that. **(call)**
+  - Correcting a number while defeated moves them, but does not give back a place that has passed. Ties go
+    by the order of the list, as always.
+  - Someone deferring has no place to miss: they still go at the end of the round. If they had asked to take
+    their turn next and that moment passed while they were defeated, they have to ask again. **(call)**
+- If nobody can act, there is no current turn and the DM sees "Nobody left to act". Once someone is brought
+  back, **Next** goes on, in a new round if everyone who can act has had their place. **(call)**
 - **End fight** asks first, then closes the tracker for everyone. Ending the session does not end the
   fight.
 
@@ -196,7 +209,9 @@ clue they may get.**
     the shown turn were still going on. Someone added above it counts as having gone, and someone added
     below it is still to go. A correction still never costs a turn. If no turn has been shown yet, everyone
     is still to go.
-  - Someone brought back from defeated keeps the turn they had not taken, as on any other turn.
+  - Whether the place of someone brought back has passed is judged by the turns players have seen, so a
+    hidden turn passes over only hidden combatants. The shown combatant has already acted, so bringing it
+    back during a pause changes nothing for players.
   - Revealing someone never changes whether they have gone.
   - Someone who takes their turn next goes right after the shown combatant, and still acts as soon as the
     hidden turn ends.

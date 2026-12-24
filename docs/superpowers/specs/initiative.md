@@ -175,7 +175,12 @@ and a correction request to the DM.
   so a late one from an earlier deferral does nothing. After a Back, one may be dropped or an old one may
   count.
 - **Removing the current combatant, or marking it defeated, starts the next turn.**
-- **If nobody can act, there is no current turn,** and the DM is told so.
+- **Someone brought back from defeated acts at their place in the order.** If a turn after that place has
+  already started this round, they wait for it next round. Someone who had already acted does not act again.
+  Someone deferring still goes at the end of the round, but has to ask again to go next if that moment
+  passed while they were defeated.
+- **If nobody can act, there is no current turn,** and the DM is told so. Once someone is brought back, Next
+  goes on.
 - **The DM can jump to any combatant,** which starts their turn now. The round and the order stay as
   they are. Everyone above them then counts as having gone this round, and everyone below as not.
   Someone deferring who is jumped to goes in right after the interrupted turn, or, while a hidden
@@ -212,6 +217,10 @@ and a correction request to the DM.
 - **A-3.13a** The DM marks the acting combatant defeated by mistake, and the next turn starts. Back
   returns to their turn, and they are no longer defeated. The same holds for removing them.
 - **A-3.13b** Back never makes anyone who was still to go at the restored turn count as having gone.
+- **A-3.13c** Mara (21) was defeated in round 1. In round 2, during Goblin's turn (15), the DM undoes it:
+  Eli (14) is next, and Mara acts first in round 3.
+- **A-3.13d** The DM marks a combatant that is not acting defeated, and undoes it before the next turn
+  starts: the turn, the order and who is still to go are as before.
 - **A-3.14** Jump to a combatant in the middle of the order: those below act after them this round,
   those above do not, and the round number stays.
 - **A-3.14a** With every combatant defeated, there is no current turn and the DM is told so. The round
@@ -321,8 +330,8 @@ the feature is that the players do not know the thing is there.
 - **The shown turn is frozen while a hidden combatant acts, and when nobody can act.** If the combatant
   being shown defers, or is defeated, removed or hidden, players see that only when their view moves on.
   Without the hidden combatant the view would have moved on at once, so showing it would be a clue.
-- **Other visible changes still appear at once.** Someone added, or whose number changes, is placed as
-  if the shown turn were still going on.
+- **Other visible changes still appear at once.** Someone added, brought back from defeated, or whose number
+  changes, is treated as if the shown turn were still going on.
 - **Nothing is sent when a hidden change leaves the players' view the same.** An identical update is
   itself a clue. The same view is sent again only to a player who is admitted or reconnects, and to
   everyone when the host's own connection comes back.
