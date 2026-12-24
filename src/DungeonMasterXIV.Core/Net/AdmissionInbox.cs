@@ -4,13 +4,14 @@ using System.Collections.Generic;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Queues incoming relay frames and applies them a few at a time, returning any session key agreed.</summary>
+/// <summary>Queues incoming relay frames and applies them a few at a time, dropping any that throws, and returns any session key agreed.</summary>
 public sealed class AdmissionInbox
 {
     private const int FramesPerDrain = 8;
 
     private readonly object _gate = new();
     private readonly Queue<byte[]> _frames = new();
+    private readonly HashSet<(WireMessageType, Type)> _reported = new();
 
     public void Receive(byte[] frame)
     {
@@ -34,15 +35,35 @@ public sealed class AdmissionInbox
 
         foreach (var frame in TakeSlice())
         {
-            if (!EnvelopeCodec.TryDecode(frame, out var envelope) || envelope is null)
+            var type = WireMessageType.Unknown;
+            try
             {
-                continue;
-            }
+                if (!EnvelopeCodec.TryDecode(frame, out var envelope) || envelope is null)
+                {
+                    continue;
+                }
 
-            sessionKey = arriving.Apply(envelope, sessionKey);
+                type = envelope.Type;
+                sessionKey = arriving.Apply(envelope, sessionKey);
+            }
+            catch (Exception failure)
+            {
+                ReportDropped(type, failure, log);
+            }
         }
 
         return sessionKey;
+    }
+
+    /// <summary>Logs each kind of failure once a session, without the exception's message, which can quote what a player sent.</summary>
+    private void ReportDropped(WireMessageType type, Exception failure, ISessionTransportLog? log)
+    {
+        if (_reported.Add((type, failure.GetType())))
+        {
+            log?.Warning(
+                $"Dropped a {type} message that could not be handled ({failure.GetType().Name}). The rest were "
+                + $"handled as usual, and more like it this session are not logged.\n{failure.StackTrace}");
+        }
     }
 
     private byte[][] TakeSlice()
@@ -67,6 +88,7 @@ public sealed class AdmissionInbox
         {
             _frames.Clear();
         }
-    }
 
+        _reported.Clear();
+    }
 }

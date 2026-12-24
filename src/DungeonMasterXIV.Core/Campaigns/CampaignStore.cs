@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using DungeonMasterXIV.Net;
 
@@ -45,7 +46,7 @@ public sealed class CampaignStore
         };
 
         _campaigns.Add(campaign);
-        Save(campaign);
+        TrySave(campaign);
         return campaign;
     }
 
@@ -62,7 +63,7 @@ public sealed class CampaignStore
 
         var participant = new CampaignParticipant { ParticipantId = Guid.NewGuid(), Label = label };
         campaign.Participants.Add(participant);
-        Save(campaign);
+        TrySave(campaign);
         return participant;
     }
 
@@ -75,7 +76,7 @@ public sealed class CampaignStore
         }
 
         campaign.PreferredCode = preferredCode.Value;
-        Save(campaign);
+        TrySave(campaign);
         return true;
     }
 
@@ -120,5 +121,22 @@ public sealed class CampaignStore
     {
         _archive.WriteCampaign(CampaignFileName.NameFor(campaign.CampaignId), CampaignFileCodec.Serialize(campaign));
         Revision++;
+    }
+
+    /// <summary>Saves for a running session: a failed write is logged, and the change stays in memory for the next save.</summary>
+    public bool TrySave(Campaign campaign)
+    {
+        try
+        {
+            Save(campaign);
+            return true;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            _log.Warning(
+                $"Could not save campaign {campaign.CampaignId}: {failure.Message}. The session carries on, "
+                + "and the next save will include this change.");
+            return false;
+        }
     }
 }

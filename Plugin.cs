@@ -33,6 +33,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly FightSaver _fightSaver;
     private readonly JoinFlowView _joinFlow;
     private readonly CommandDispatcher _commandDispatcher;
+    private Guid? _rememberedAs;
 
     public Plugin(
         IDalamudPluginInterface pluginInterface,
@@ -189,6 +190,11 @@ public sealed class Plugin : IDalamudPlugin
 
         _fightSaver.Tick(framework.UpdateDelta);
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
+        if (_sessionCoordinator.Host is { Phase: HostingPhase.Hosting, Code: { } acceptedCode })
+        {
+            _hostingCampaign.CodeAccepted(acceptedCode);
+        }
+
         RememberWhoWeAre();
     }
 
@@ -200,9 +206,17 @@ public sealed class Plugin : IDalamudPlugin
             || join.ParticipantId is not { } participantId
             || join.Code is not { } code)
         {
+            _rememberedAs = null;
             return;
         }
 
+        // Once per admission, so each one counts as one use.
+        if (_rememberedAs == participantId)
+        {
+            return;
+        }
+
+        _rememberedAs = participantId;
         if (_configurationStore.Configuration.Settings.Relink.Remember(code, participantId))
         {
             _configurationStore.Save();

@@ -61,7 +61,8 @@ public sealed record SharedRoll(
             && Dice.Count <= MaxDice
             && Dice.All(die => die.Sides >= 1
                 && die.Sides <= limits.MaxDieSize
-                && Math.Abs(die.Value) <= limits.MaxDieSize);
+                && die.Value >= -limits.MaxDieSize
+                && die.Value <= limits.MaxDieSize);
     }
 
     /// <summary>A short plain-text form for the session log, such as "1d20+4 = 17 [13]".</summary>

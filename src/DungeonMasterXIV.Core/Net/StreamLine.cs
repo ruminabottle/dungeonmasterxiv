@@ -37,6 +37,8 @@ public readonly record struct StreamLine(
         entry = default!;
 
         if (Sequence < 1
+            || AtUtcTicks < 0
+            || AtUtcTicks > DateTime.MaxValue.Ticks
             || !PeerCode.TryParse(Peer, out var peer)
             || (Roll is not null && !Roll.IsWithinBounds(RollLimits.Default)))
         {

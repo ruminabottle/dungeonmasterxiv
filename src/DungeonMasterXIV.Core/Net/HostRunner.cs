@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Starts and stops hosting: makes host keys, picks a session code, and releases resources on stop.</summary>
+/// <summary>Starts and stops hosting: makes host keys, asks for the usual session code or a random one, and releases resources on start and stop.</summary>
 internal sealed class HostRunner
 {
     private readonly HostSession _host;
@@ -36,8 +36,10 @@ internal sealed class HostRunner
 
     public byte[]? ReclaimSecret { get; private set; }
 
-    public void Start()
+    public void Start(SessionCode? usualCode = null)
     {
+        // A session that failed was never stopped, so its members and lines are still held.
+        _resources.Release();
         Keys?.Dispose();
         Keys = null;
 
@@ -49,7 +51,7 @@ internal sealed class HostRunner
 
         Keys = hostKeys;
         ReclaimSecret = RandomNumberGenerator.GetBytes(32);
-        _host.Start(SessionCodeGenerator.Next());
+        _host.Start(usualCode ?? SessionCodeGenerator.Next(), isUsual: usualCode is not null);
         _handshake.ForgetHostRegistration();
         _synchronise();
     }

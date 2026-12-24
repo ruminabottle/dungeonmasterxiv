@@ -13,27 +13,24 @@ public sealed class HostSession
 
     public SessionFailure Failure { get; private set; } = SessionFailure.None;
 
-    public SessionCode? SupersededCode { get; private set; }
+    /// <summary>True when the relay refused the campaign's usual code, so this session has another one.</summary>
+    public bool UsualCodeTaken { get; private set; }
 
-    public bool CodeChangedMidSession => SupersededCode is not null;
+    private bool _askingForUsualCode;
 
     public bool RequiresRelayConnection =>
         Phase is HostingPhase.Registering or HostingPhase.Hosting;
 
-    public void Start(SessionCode code)
+    public void Start(SessionCode code, bool isUsual = false)
     {
         Phase = HostingPhase.Registering;
         Code = code;
+        _askingForUsualCode = isUsual;
+        UsualCodeTaken = false;
         Failure = SessionFailure.None;
     }
 
-    public void CodeSuperseded(SessionCode replacement)
-    {
-        SupersededCode = Code;
-        Code = replacement;
-    }
-
-    public void AcknowledgeCodeChange() => SupersededCode = null;
+    public void AcknowledgeCodeChange() => UsualCodeTaken = false;
 
     public void Registered()
     {
@@ -50,7 +47,7 @@ public sealed class HostSession
         Phase = HostingPhase.NotHosting;
         Code = null;
         Failure = SessionFailure.None;
-        SupersededCode = null;
+        UsualCodeTaken = false;
     }
 
     public void CodeAlreadyLive(SessionCode replacement)
@@ -61,6 +58,7 @@ public sealed class HostSession
         }
 
         Code = replacement;
+        UsualCodeTaken |= _askingForUsualCode;
     }
 
     public void Fail(SessionFailure failure)
