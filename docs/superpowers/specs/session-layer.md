@@ -267,6 +267,7 @@ when it ends.** "It didn't work" is not an answer a person can act on.
   has no coming back.
 - **It is one value every participant agrees on**, set by the host and sent out, never decided per
   client.
+- **It ends only the session it was sent for.** Joining or hosting another session drops the countdown.
 - **"Quits" means a deliberate quit.** A deliberate exit (including closing FFXIV cleanly) removes the
   player at once. An ungraceful drop (crash, kill, network loss) is not a departure: R-1.5a holds the
   seat. A crash cannot send anything, so graceful exit is as much as can be achieved

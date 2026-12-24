@@ -6,7 +6,7 @@ using static DungeonMasterXIV.Tests.BaseChatFixture;
 
 namespace DungeonMasterXIV.Tests;
 
-/// <summary>A member's client signals the end of its session once, and never for a drop that may still reconnect.</summary>
+/// <summary>A member's client signals the end of its session once, never for a drop that may still reconnect, and an old countdown stays with its session.</summary>
 public sealed class AMemberLearnsOnceThatTheirSessionEndedTests
 {
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
@@ -43,6 +43,24 @@ public sealed class AMemberLearnsOnceThatTheirSessionEndedTests
         member.Tick(GraceWindow.Default, Now);
         Assert.Equal(SessionFailure.SeatExpired, member.Join.Failure);
         Assert.True(member.MembershipJustEnded);
+    }
+
+    [Fact]
+    public void AnOldCountdownDoesNotEndTheNextSession()
+    {
+        var member = AdmittedMember(out var host, out var exchange);
+        var code = host.Host.Code!.Value;
+
+        host.StopHosting(Now);
+        exchange();
+        member.Fail(SessionFailure.ConnectionLost);
+        member.Tick(GraceWindow.Default, Now);
+        Assert.Equal(SessionFailure.SeatExpired, member.Join.Failure);
+        Assert.NotNull(member.Membership.Closing);
+
+        member.RequestJoin(code);
+        member.Tick(Second, Now + SessionClosing.Window);
+        Assert.Equal(JoinPhase.Contacting, member.Join.Phase);
     }
 
     private static SessionCoordinator AdmittedMember(out SessionCoordinator host, out Action exchange)

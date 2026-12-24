@@ -70,5 +70,8 @@ public sealed class SessionMembership
         }
     }
 
+    /// <summary>Drops the last session's closing notice, so its countdown cannot end the next session.</summary>
+    internal void ForgetClosing() => _closing.Clear();
+
     internal void HeardFromTheHost(long? utcTicks) => _closing.Apply(utcTicks);
 }
