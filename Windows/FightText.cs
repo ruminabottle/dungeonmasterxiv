@@ -183,9 +183,9 @@ internal static class FightText
             && combatants[one].Number == combatants[other].Number;
     }
 
-    /// <summary>The players at the table whose character is not in the fight.</summary>
+    /// <summary>The players at the table who can be added, by the same rule the host uses.</summary>
     public static List<TablePlayer> NotInFight(IReadOnlyFight fight, IReadOnlyList<TablePlayer> table) =>
-        [.. table.Where(player => fight.Combatants.All(c => c.CharacterOf != player.Seat))];
+        [.. table.Where(player => !fight.PlaysACharacter(player.Seat))];
 
     /// <summary>Why these monsters cannot be added, or null when they can.</summary>
     public static string? AddRefusal(string name, int count, int? bonus, int alreadyIn) =>

@@ -250,7 +250,7 @@ internal sealed class FightCardView
 
     private void Ask(FightView view, FightRequestKind kind, Guid combatant, SharedRoll? roll = null)
     {
-        var turn = kind is FightRequestKind.EndTurn or FightRequestKind.Defer ? view.TurnId : null;
+        var turn = kind == FightRequestKind.Roll ? null : view.TurnId;
         var sent = _coordinator.RequestFight(new FightRequest(kind, combatant, turn, roll));
         _asked = sent ? new AskedOfFight(kind, combatant, view.TurnId) : null;
         _notSentFrom = sent ? null : view;

@@ -25,4 +25,6 @@ public interface IReadOnlyFight
     bool CanGoBack { get; }
 
     Guid? BackToId { get; }
+
+    bool PlaysACharacter(string seat);
 }

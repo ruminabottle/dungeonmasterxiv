@@ -74,6 +74,10 @@ public sealed class Fight : IReadOnlyFight
     /// <summary>Whether the DM took this player out during setup, so that rejoining does not add them again.</summary>
     public bool WasRemoved(string seat) => _removedSeats.Contains(seat);
 
+    /// <summary>Whether this player counts as in already: with their own character, or one the DM handed them.</summary>
+    public bool PlaysACharacter(string seat) => HasCharacterOf(seat)
+        || _order.All.Any(combatant => combatant.CharacterOf is not null && combatant.OwnerSeat == seat);
+
     public bool AddPlayer(string seat, string name)
     {
         if (string.IsNullOrEmpty(seat) || PlaysACharacter(seat)
@@ -324,10 +328,6 @@ public sealed class Fight : IReadOnlyFight
     private bool HiddenActs => _order.Find(ActingId) is { Hidden: true };
 
     private bool HasRoomFor(int count) => _order.All.Count + count <= MaxCombatants;
-
-    // The DM can hand someone's character to the new seat they returned with.
-    private bool PlaysACharacter(string seat) => HasCharacterOf(seat)
-        || _order.All.Any(combatant => combatant.CharacterOf is not null && combatant.OwnerSeat == seat);
 
     private bool HasCharacterOf(string seat) => _order.All.Any(combatant => combatant.CharacterOf == seat);
 
