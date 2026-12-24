@@ -511,11 +511,18 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
   for that campaign (R-1.5f).** Relink is never inferred from a character name.
 - Until relink is approved or automatically admitted, that client is not in the session.
 - **The claim is a proof, never the ID itself.** Codes are not secret and are reused, so whoever hosts
-  a code may not be the player's DM. The joiner sends a value computed from the stored ID, the session
+  a code may not be the player's DM. The joiner sends values computed from a stored ID, the session
   code, its own public key and the host's. Only a host that already holds the ID can recognise it, and
   a proof made for one host is useless with another.
-- **Every join request carries the same number of claim values**, filled up with random ones, so a host
-  cannot tell whether the player has an ID stored for that code.
+- **The joiner proves its stored IDs whatever code they were stored under**, so a campaign whose code
+  changed (R-1.2a) still recognises its players. The ID stored under this code goes first, then the most
+  recently stored, at most eight. The host takes the first it knows, so a player with two entries in one
+  campaign is offered the one that fits this code, or else the newest.
+- **Every join request carries eight claim values**, filled up with random ones, so a host cannot tell how
+  many IDs the player has stored.
+- **What a host can learn.** A host that holds none of the player's IDs learns nothing. A host checks only
+  the campaign it is running. A modified one could also check the IDs of its other campaigns, or ones
+  another DM gave it, and so tell that the same player is in both.
 - An older plugin sends the ID itself, and the host still accepts it.
 - A build that has never delivered relink, and offers no control claiming it, claims nothing by
   shipping without it (product-overview D-18). That does not make the criteria below met.
@@ -612,18 +619,21 @@ Two questions, two mechanisms (product-overview D-17):
 
 ### R-1.5b The joiner's stored UUID: unbounded, and the player's to delete
 
-- **The joining client stores its participant UUID, under the session code it was admitted on**
+- **The joining client stores its participant UUID, under the session code it was last admitted on**
   (product-overview D-8). This is what makes a later relink possible.
 - **Retention is unbounded: no expiry, no timer.** The rule guards against linkage across campaigns,
   not duration within one; a clock protects nothing and breaks relink for a campaign that meets
   monthly. A number appearing in this requirement means something has gone wrong.
 - **The unit is the stored entry, not the campaign.** The joiner cannot know a campaign's identity,
   and telling it one would hand it an identifier linking the player across codes (product-overview
-  D-8, A-1.11). A campaign whose code changed at resume (R-1.2a) therefore leaves one entry per code,
-  and the player sees and deletes each on its own.
+  D-8, A-1.11). **Each UUID has one entry**: when a campaign's code changed at resume (R-1.2a), its entry
+  moves to the new code.
 - **The player may delete their own participant UUID, per stored entry, without the DM's involvement
   and without the DM being told.** The DM can delete a campaign outright (R-1.6); the subject of an
   identifier needs the same control over their own copy.
+- **Deleting an entry removes the UUID everywhere it is stored**, also under another code, and it is not
+  stored again for the rest of a session in progress. A player the DM once admitted as new has a second
+  UUID in that campaign, which the client cannot know; the confirmation says to delete that entry too.
 - **No notification to the DM.** One would manufacture a signal linking a deletion to a player. The DM
   learns when relink is not offered.
 - **Deleting ends the possibility of relink, and the player is told so before the deletion**: they
@@ -633,8 +643,7 @@ Two questions, two mechanisms (product-overview D-17):
   the session code it was stored under and when. You cannot meaningfully delete what you cannot see.
 - **Deleting lives in settings, under "User storage", and nowhere else.** The session panel, the join
   flow and the roster never offer it. It is kept separate from the DM's campaign storage (R-1.6).
-- **Relink is offered only under the code it was stored under.** A returning player whose DM's code
-  changed has no matching entry and is not offered relink; the DM recognises them instead (R-1.5e).
+- **Relink does not depend on the code** (R-1.5). A player whose DM's code changed is still offered it.
 
 **Acceptance criteria**
 - **A-1.9b** A player can list what their client stores, one row per stored entry showing its

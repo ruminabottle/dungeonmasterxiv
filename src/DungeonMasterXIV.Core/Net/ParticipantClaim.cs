@@ -21,7 +21,7 @@ public sealed class ParticipantClaim
         _expected = id => ParticipantProof.For(id, code, joinerPublicKey, hostPublicKey);
     }
 
-    /// <summary>The known id the earliest proof belongs to, or the bare id when it is known; null when nothing matches.</summary>
+    /// <summary>The known id the earliest proof belongs to (the player lists the likeliest first), or the bare id when it is known; null when nothing matches.</summary>
     public Guid? FindIn(IEnumerable<Guid> knownIds)
     {
         var known = knownIds.Select(id => (Id: id, Proof: _expected(id))).ToList();

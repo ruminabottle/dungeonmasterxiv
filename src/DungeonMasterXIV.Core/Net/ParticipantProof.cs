@@ -10,7 +10,7 @@ namespace DungeonMasterXIV.Net;
 /// <summary>Proves to one host, for one join, that a joiner holds a participant id, without telling that host the id.</summary>
 public static class ParticipantProof
 {
-    /// <summary>How many values every join request carries, so their number does not say whether an id is stored.</summary>
+    /// <summary>How many values every join request carries, so their number does not say how many ids are stored.</summary>
     public const int ListLength = 8;
 
     private const string Label = "DungeonMasterXIV/participant-proof/v1";
@@ -33,18 +33,16 @@ public static class ParticipantProof
         return mac.GetHashAndReset();
     }
 
-    /// <summary>The proof for a stored id, if there is one, filled up to the full length with random values.</summary>
+    /// <summary>One proof per stored id, in the given order, filled up to the full length with random values.</summary>
     public static IReadOnlyList<byte[]> ListFor(
-        Guid? participantId, SessionCode code, byte[] joinerPublicKey, byte[] hostPublicKey)
+        IReadOnlyList<Guid> participantIds, SessionCode code, byte[] joinerPublicKey, byte[] hostPublicKey)
     {
-        var list = Enumerable.Range(0, ListLength)
-            .Select(_ => RandomNumberGenerator.GetBytes(HMACSHA256.HashSizeInBytes))
-            .ToArray();
-        if (participantId is { } id)
-        {
-            list[0] = For(id, code, joinerPublicKey, hostPublicKey);
-        }
+        ArgumentNullException.ThrowIfNull(participantIds);
 
-        return list;
+        return Enumerable.Range(0, ListLength)
+            .Select(place => place < participantIds.Count
+                ? For(participantIds[place], code, joinerPublicKey, hostPublicKey)
+                : RandomNumberGenerator.GetBytes(HMACSHA256.HashSizeInBytes))
+            .ToArray();
     }
 }

@@ -201,7 +201,7 @@ public sealed class SessionCoordinator
 
     public void RequestJoin(SessionCode code, DisplayName name) => RequestJoin(code, name, null);
 
-    public void RequestJoin(SessionCode code, DisplayName name, Guid? claimedParticipantId)
+    public void RequestJoin(SessionCode code, DisplayName name, IReadOnlyList<Guid>? claimedParticipantIds)
     {
         SessionStarts++;
         _hostAnnouncedAudiences = false;
@@ -210,7 +210,7 @@ public sealed class SessionCoordinator
         Membership.Undelivered = 0;
         Membership.ForgetClosing();
         _resources.Release();
-        _joiner.Request(code, name, claimedParticipantId);
+        _joiner.Request(code, name, claimedParticipantIds ?? []);
     }
 
     public void ReceiveJoinRequest(PendingAdmission request) => _admissions.Receive(request);

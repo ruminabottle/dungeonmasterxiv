@@ -23,7 +23,7 @@ public sealed class AReturningPlayerIsLetStraightInTests
         relay.RunUntil(() => host.Host.Phase == HostingPhase.Hosting);
 
         var code = host.Host.Code!.Value;
-        returning.RequestJoin(code, DisplayName.OrNone("Ysera"), known);
+        returning.RequestJoin(code, DisplayName.OrNone("Ysera"), [known]);
         newcomer.RequestJoin(code, DisplayName.OrNone("Tuka"), null);
         relay.RunUntil(() => returning.Join.Phase == JoinPhase.Admitted && host.Admissions.Pending.Count == 1);
 
