@@ -84,7 +84,8 @@ state of any kind (product-overview D-2).
   state.
 - A session may have an **Assistant** co-DM. An Assistant can run combat, roll for DM-controlled
   combatants and reveal hidden rolls, but **cannot end the session, admit or remove participants, or
-  approve a relink**. An Assistant runs the table; only the DM controls who is at it.
+  approve a relink**. An Assistant runs the table; only the DM controls who is at it. Their rights in
+  combat are not built yet: until they are, an Assistant sees an encounter as a player does.
 
 **Acceptance criteria**
 - **A-1.2** A player entering the code causes the DM to see a prompt identifying the requester by
@@ -352,6 +353,9 @@ language a person speaks** (product-overview D-8).
    pre-filled default. FFXIV allows a forename and a surname of 2 to 15 characters each and at most 20
    characters in all, the space included, so 32 accepts every character name with room for longer
    aliases. If the game's maximum ever rises past 32, the number rises and the rule does not change.
+   - **A name also has a safety bound of 256 bytes in UTF-8,** which no ordinary name reaches in any
+     script. One visible character can carry any number of combining marks, and an unbounded pile of them
+     can break the session for everyone. A name over it is refused visibly, like any over-long name.
 4. **Legitimate names are accepted.** Diacritics and combining marks, including decomposed forms, are
    ordinary. An allowlist that admits nothing refuses every hostile input and looks perfect, so this
    half fails silently.
@@ -374,8 +378,9 @@ language a person speaks** (product-overview D-8).
 - **A refusal is visible, and nothing alters the user's name silently.** Refusing loudly beats
   truncating silently. This binds every layer that can discard what the user typed: a field that
   silently stops accepting keystrokes fails as surely as a silent truncation. Either blocking input or
-  refusing at parse is fine, provided the outcome is visible. Combining marks are unbounded, so no
-  buffer size is provably safe; the only conforming answer is to tell the user.
+  refusing at parse is fine, provided the outcome is visible. Combining marks are unbounded, so an
+  input can reach the safety bound before the visible one; the only conforming answer is to tell the
+  user.
 
 **Acceptance criteria**
 - **A-1.2i** The check **accepts** each of these, each a separate failure: `Y'shtola Rhul`
@@ -391,7 +396,8 @@ language a person speaks** (product-overview D-8).
 - **A-1.2s** Two names of the same perceived length are treated the same way whatever their script. A
   build accepting a Latin name at the limit and refusing a Japanese, Korean, Arabic or combining-mark
   name of the same perceived length fails. Only a length-matched pair exposes this; a short non-Latin
-  name passes any code-unit limit.
+  name passes any code-unit limit. The one exception is a name over the 256-byte safety bound (item 3),
+  which is refused in every script.
 - **A-1.2t** The longest name FFXIV itself permits (20 characters, the space included, for example a
   15-character forename and a 4-character surname) is accepted, pre-filled and unedited.
 - **A-1.2u** The length boundary is exercised with a **non-ASCII** name. A boundary built from a
@@ -859,7 +865,7 @@ recognises them instead, at the admission prompt.**
 - **A clean end saves too**, so ending a session normally never loses the last changes.
 - **An encounter is saved as it stands and resumes as it stands**: its combatants, order, current turn,
   round and HP. Saving never ends or discards an encounter; ending one stays explicit (initiative
-  R-3.1).
+  R-3.1). The earlier turns that Back returns to are not saved (initiative R-3.11).
 - **An interrupted write never costs the last good save.** A crash during a write leaves the previous
   save readable.
 

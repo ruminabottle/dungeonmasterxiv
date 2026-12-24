@@ -29,8 +29,9 @@ authoritative. Campaign data lives on the DM's machine and only there.
 
 The plugin observes the game and displays. It never sends input into the game: no chat, no commands,
 no actions. The one thing it writes into the game client is a **local echo line**, shown in the
-player's own chat log and visible to nobody else. That lets DM narration and session events read
-naturally in chat without the plugin ever transmitting through the game.
+player's own chat log and visible to nobody else. That lets DM narration, session events and turn
+alerts read naturally in chat without the plugin ever transmitting through the game. A turn alert can
+also play a game sound, which only that player hears.
 
 ## Platforms
 
@@ -93,7 +94,8 @@ This constrains every feature.
   and can be swapped for one you host yourself. It forwards. It is not a source of truth.
 - **The game is not an input at all.** The plugin **reads no chat**. Rolls are generated in the
   plugin, and session events travel over the relay. The only thing the plugin does to the game client
-  is write local echo lines to show events. That is display, and nobody else sees it.
+  is write local echo lines to show events, some with a sound. That is display, and nobody else sees
+  or hears it.
 - **Local state** (your character sheets, your notes, your window layout, the DM's own campaign
   history) lives on one machine and is never assumed to exist on anyone else's.
 
@@ -127,8 +129,9 @@ A deliberate, load-bearing design choice; see D-8.
 
 The plugin sends nothing into the game: no actions, no macros, no keystrokes, no input of any kind,
 and **no chat**. The only thing it writes to the game client is a local echo line in that player's own
-chat log, which nobody else can see. The plugin never hooks, detours or otherwise drives the game's
-chat-send path, whatever triggers it.
+chat log, which nobody else can see. A turn alert is such a line, and can play one of the game's own
+sounds on that player's machine (initiative R-3.10). The plugin never hooks, detours or otherwise
+drives the game's chat-send path, whatever triggers it.
 
 The plugin also **does not write the player's game UI configuration**, including chat-tab names and
 filters: not by default, not on first run, and not yet as an opt-in, because an opt-in for a
@@ -339,7 +342,8 @@ to it and what each one shows.
 **None means absent from the payload, not hidden in the UI.** A client at None never receives the
 data and cannot infer that it exists from what it does receive: no count, no gap in an ordering, no
 timing. Filtering on the client passes every UI inspection and leaks to anyone reading the traffic,
-so it is not permitted.
+so it is not permitted. **One exception on timing:** a hidden combatant's turn may show as a pause
+(initiative R-3.9, which also lists the rare cases accepted beyond it).
 
 Reason: taken from Foundry VTT core's document-ownership model. Without it, sheet sharing, hidden
 combatants and character sheets would each have invented a visibility rule of their own, and the
@@ -658,7 +662,11 @@ Observable statements. Area specs hold the numbered criteria; these are the prod
 
 - The DM can start an encounter, and the initiative list appears on every admitted client.
 - A posted initiative roll takes its place in the order on every client without the DM editing.
-- Advancing the turn moves the highlight on every client.
+- Advancing the turn moves the highlight on every client, unless a hidden combatant is acting (initiative
+  R-3.9).
+- A player can end their own turn, or defer it and come back in later.
+- A player is told in their own game chat when they are next and when their turn starts, and can switch
+  that off.
 - A player who disconnects and rejoins mid-encounter rebuilds the current order rather than showing
   an empty list.
 
@@ -733,7 +741,8 @@ chat, which renders only text, so the panel cannot live there. Game chat is an e
 10. **The echo is on by default, for rolls and membership events only.** Narration and conversation
     stay in the panel unless switched on. The echo prints to a filterable channel; the plugin never
     rewrites the player's chat tabs (D-1). **The echo is never the only place a roll appears.** The
-    panel is the source of truth, and the echo is a view.
+    panel is the source of truth, and the echo is a view. Turn alerts are separate lines with their own
+    setting (initiative R-3.10).
 11. **Private content never echoes its contents to game chat**, only a notice that it arrived ("a
     private message from the DM", "your blind roll was sent"). FFXIV's chat log is outside our
     control: the game may keep it and other plugins can read it.
