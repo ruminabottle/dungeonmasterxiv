@@ -91,10 +91,10 @@ internal static class CombatantNames
 
     private static int FirstFree(string baseName, int from, HashSet<string> taken)
     {
-        var number = from;
+        var number = from > Fight.MaxCount ? 1 : from;
         while (!IsFree(baseName, number, taken))
         {
-            number++;
+            number = number == Fight.MaxCount ? 1 : number + 1;
         }
 
         return number;

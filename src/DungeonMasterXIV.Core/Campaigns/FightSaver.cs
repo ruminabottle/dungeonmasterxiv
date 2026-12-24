@@ -19,10 +19,11 @@ public sealed class FightSaver
     // Holds more than one only when a write failed and another campaign was hosted since.
     private readonly HashSet<Campaign> _unwritten = [];
 
+    private readonly HashSet<Campaign> _failureLogged = [];
+
     private Campaign? _hosted;
     private int _seenRevision;
     private TimeSpan _waited;
-    private bool _failureLogged;
 
     public FightSaver(CampaignStore store, HostFight fight, ICampaignStoreLog log)
     {
@@ -105,11 +106,6 @@ public sealed class FightSaver
     private void Write()
     {
         _waited = TimeSpan.Zero;
-        if (_hosted is not null && _unwritten.Contains(_hosted))
-        {
-            _hosted.Fight = _fight.Current is { } current ? FightFile.Save(current) : null;
-        }
-
         foreach (var campaign in _unwritten.ToList())
         {
             // Saving a campaign deleted since would bring its file back.
@@ -125,18 +121,22 @@ public sealed class FightSaver
     {
         try
         {
+            if (campaign == _hosted)
+            {
+                campaign.Fight = _fight.Current is { } current ? FightFile.Save(current) : null;
+            }
+
             _store.Save(campaign);
-            _failureLogged = false;
+            _failureLogged.Remove(campaign);
             return true;
         }
         catch (Exception failure)
         {
-            if (!_failureLogged)
+            if (_failureLogged.Add(campaign))
             {
                 _log.Warning(
                     $"Could not save the fight in campaign {campaign.CampaignId}: {failure.Message}. "
                     + "The previous save has been kept and this will be tried again.");
-                _failureLogged = true;
             }
 
             return false;

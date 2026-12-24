@@ -11,9 +11,6 @@ public static class FightFile
 {
     public const int CurrentVersion = 1;
 
-    // Far beyond any real fight, and far from overflowing.
-    private const int MaxCount = 1_000_000;
-
     private static readonly JsonSerializerOptions Options = new()
     {
         IgnoreReadOnlyProperties = true,
@@ -112,7 +109,7 @@ public static class FightFile
             || !IsCount(shown.OrderRound)
             || !AreSound(shown.Combatants, FightView.MaxRows)
             || shown.Combatants.Any(seen => seen.Hidden)
-            || shown.Combatants.All(seen => seen.Id != shown.ActingId))
+            || !shown.Combatants.Any(seen => seen.Id == shown.ActingId && !seen.Deferring))
         {
             return false;
         }
@@ -147,7 +144,7 @@ public static class FightFile
         && (combatant.OwnerSeat is null || (IsSeat(combatant.OwnerSeat) && !combatant.Hidden))
         && (combatant.CharacterOf is null || IsSeat(combatant.CharacterOf));
 
-    private static bool IsCount(int value) => value is >= 1 and <= MaxCount;
+    private static bool IsCount(int value) => value is >= 1 and <= Fight.MaxCount;
 
     private static bool IsSeat(string? seat) =>
         (Guid.TryParseExact(seat, "D", out var id) && id.ToString("D") == seat) || PeerCode.TryParse(seat, out _);

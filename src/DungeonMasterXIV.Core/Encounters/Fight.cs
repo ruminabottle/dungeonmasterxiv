@@ -13,6 +13,9 @@ public sealed class Fight
 
     public const int MaxBonus = 99;
 
+    /// <summary>Where rounds and other counters stop: far beyond any real fight, so only an edited file gets there.</summary>
+    internal const int MaxCount = 1_000_000;
+
     private readonly TurnOrder _order;
 
     private readonly FightHistory _history = new();
@@ -315,7 +318,7 @@ public sealed class Fight
             Id = Guid.NewGuid(),
             BaseName = name,
             JustAdded = Phase == FightPhase.Running,
-            AddedAs = known.Select(combatant => combatant.AddedAs).DefaultIfEmpty().Max() + 1,
+            AddedAs = Math.Min(known.Select(combatant => combatant.AddedAs).DefaultIfEmpty().Max() + 1, MaxCount),
         });
         _order.Place(added);
         return added.Id;
@@ -368,7 +371,7 @@ public sealed class Fight
 
         if (next is null && _order.AnyoneCanAct)
         {
-            Round++;
+            Round = Math.Min(Round + 1, MaxCount);
             _order.StartRound();
             next = _order.UpNext();
         }
