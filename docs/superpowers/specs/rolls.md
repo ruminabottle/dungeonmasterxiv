@@ -392,8 +392,8 @@ player's is retention, not recording.
     admitted to is over for them: on leaving, when the closing countdown runs out, or when the session
     or their seat is lost for good. A drop that may still reconnect is not an end. The DM's offer is
     taken before the session ends and never delays the end for anyone.
-  - **An end the player did not choose makes no offer when they received nothing**, and the reason for
-    a lost session shows with the offer.
+  - **An end the player did not choose makes no offer when they received nothing**, and the offer
+    says why the session ended: the DM ended it, or how it was lost.
   - What binds is that **the log survives until the choice resolves.** Blocking teardown is one way to
     arrange that and is not required.
   - **The product does not wait unboundedly for an answer** (session-layer R-1.3c): the log outlives

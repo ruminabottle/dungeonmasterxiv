@@ -21,7 +21,8 @@ internal sealed class SessionEndingView
 
     private SessionLogOffer? _offer;
 
-    private SessionFailure _endedBy;
+    /// <summary>Why the session ended without this player leaving; null when they left or ended it themselves.</summary>
+    private SessionFailure? _endedBy;
 
     public SessionEndingView(SessionCoordinator coordinator, UiFonts fonts, KeepOrLose keepOrLose)
     {
@@ -50,7 +51,7 @@ internal sealed class SessionEndingView
     public void OpenOffer()
     {
         _offer = _keepOrLose.Open();
-        _endedBy = SessionFailure.None;
+        _endedBy = null;
     }
 
     /// <summary>Offers a player the lines they received, with why the session ended; no offer when they received none.</summary>
@@ -79,7 +80,7 @@ internal sealed class SessionEndingView
     /// <summary>True while the offer is open; also lets it lapse, so it closes even when the stream does not draw it.</summary>
     public bool OfferIsOpen => _offer is { IsOpen: true } offer && !offer.ElapseTo(DateTimeOffset.UtcNow.UtcTicks);
 
-    /// <summary>Draws the offer while it is open, below why the session was lost; returns true when it drew one.</summary>
+    /// <summary>Draws the offer while it is open, below why the session ended; returns true when it drew one.</summary>
     public bool DrawOffer()
     {
         if (_offer is not { IsOpen: true } offer)
@@ -93,9 +94,16 @@ internal sealed class SessionEndingView
             return false;
         }
 
-        if (_endedBy != SessionFailure.None)
+        if (_endedBy is { } endedBy)
         {
-            Banner.Draw(_fonts, BannerKind.Danger, SessionFailureMessage.For(_endedBy));
+            if (endedBy == SessionFailure.None)
+            {
+                Banner.Draw(_fonts, BannerKind.Info, "The DM ended this session.");
+            }
+            else
+            {
+                Banner.Draw(_fonts, BannerKind.Danger, SessionFailureMessage.For(endedBy));
+            }
         }
 
         // Scrolled out of view in the stream does not count as shown.
