@@ -28,7 +28,7 @@ internal sealed record PastTurn(
 /// <summary>The last 50 turns taken, oldest first.</summary>
 internal sealed class FightHistory
 {
-    private const int Capacity = 50;
+    public const int Capacity = 50;
 
     private readonly List<PastTurn> _turns = [];
 

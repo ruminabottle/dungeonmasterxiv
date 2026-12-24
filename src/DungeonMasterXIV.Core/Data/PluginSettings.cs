@@ -14,7 +14,7 @@ public enum PanelTab
     Initiative = 3,
 }
 
-/// <summary>The plugin's saved settings: panel state, relay address, interruption window, relink memory, alias.</summary>
+/// <summary>The plugin's saved settings: panel state, relay address, interruption window, relink memory, alias, game chat alerts.</summary>
 public sealed class PluginSettings
 {
     public const int CurrentSchemaVersion = 1;
@@ -36,6 +36,9 @@ public sealed class PluginSettings
     public RelinkMemory Relink { get; set; } = new();
 
     public string DisplayNameAlias { get; set; } = string.Empty;
+
+    /// <summary>Whether fights are announced to this player in their own game chat.</summary>
+    public bool GameChatAlerts { get; set; } = true;
 
     public TimeSpan InterruptionWindowOrDefault() =>
         Net.TransportContract.IsKeepAliveSafeFor(InterruptionWindow)

@@ -6,6 +6,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using DungeonMasterXIV.Campaigns;
 using DungeonMasterXIV.Data;
+using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Net;
 using DungeonMasterXIV.Services;
 using DungeonMasterXIV.Transport;
@@ -34,15 +35,19 @@ public sealed class Plugin : IDalamudPlugin
     private readonly JoinFlowView _joinFlow;
     private readonly InitiativeTab _initiativeTab;
     private readonly CommandDispatcher _commandDispatcher;
+    private readonly TurnAlerts _turnAlerts = new();
+    private readonly GameChatAlerts _gameChatAlerts;
 
     public Plugin(
         IDalamudPluginInterface pluginInterface,
         ICommandManager commandManager,
         IPluginLog log,
         IFramework framework,
-        IObjectTable objects)
+        IObjectTable objects,
+        IChatGui chat)
     {
         _log = log;
+        _gameChatAlerts = new GameChatAlerts(chat, log);
 
         _configurationStore = new ConfigurationStore(pluginInterface, log);
         var campaignLog = new CampaignStoreLog(log);
@@ -190,10 +195,21 @@ public sealed class Plugin : IDalamudPlugin
             _joinFlow.OpenOfferAfterTheSessionEnded();
         }
 
+        GiveAlertsDue();
         _fightSaver.Tick(framework.UpdateDelta);
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
         _initiativeTab.Follow();
         RememberWhoWeAre();
+    }
+
+    // Heard even when switched off, so that switching it on does not bring up what has passed.
+    private void GiveAlertsDue()
+    {
+        if (_turnAlerts.Hear(_sessionCoordinator.CurrentFightView) is { } alert
+            && _configurationStore.Configuration.Settings.GameChatAlerts)
+        {
+            _gameChatAlerts.Give(alert);
+        }
     }
 
     private void RememberWhoWeAre()
