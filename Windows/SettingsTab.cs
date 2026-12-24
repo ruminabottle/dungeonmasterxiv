@@ -8,7 +8,7 @@ using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
 
-/// <summary>The panel's Settings tab: display name, window restore, relay address, the policy link, and campaign and user storage.</summary>
+/// <summary>The panel's Settings tab: display name, window restore, game chat alerts, relay address, the policy link, and campaign and user storage.</summary>
 internal sealed class SettingsTab
 {
     private readonly UiFonts _fonts;
@@ -36,6 +36,9 @@ internal sealed class SettingsTab
     private const string NameNeedsACampaign =
         "A name is saved with a campaign, and no campaign is open. Until you open or create one, "
         + "others see you as your character name and this box cannot be changed.";
+
+    private const string AlertLabel =
+        "Tell me in game chat when a fight starts, when I'm next, and when it's my turn";
 
     private const string InvalidRelayWarning =
         "This is not a usable relay address. It must start with wss:// - or ws:// for a relay "
@@ -75,6 +78,8 @@ internal sealed class SettingsTab
             _configurationStore.Save();
         }
 
+        DrawAlertSetting(settings);
+
         Section.Heading(_fonts, "Connection");
         DrawRelaySetting(settings);
 
@@ -88,6 +93,27 @@ internal sealed class SettingsTab
 
         Section.Heading(_fonts, "Stored data");
         _relinkMemory.Draw();
+    }
+
+    private void DrawAlertSetting(PluginSettings settings)
+    {
+        var alerts = settings.GameChatAlerts;
+        var changed = ImGui.Checkbox("##game-chat-alerts", ref alerts);
+
+        // A checkbox never wraps its own label, and this one is wider than the smallest panel.
+        ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+        ImGui.TextWrapped(AlertLabel);
+        if (ImGui.IsItemClicked())
+        {
+            alerts = !alerts;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            settings.GameChatAlerts = alerts;
+            _configurationStore.Save();
+        }
     }
 
     private void DrawDisplayNameSetting(PluginSettings settings)
