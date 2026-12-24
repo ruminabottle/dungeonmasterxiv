@@ -143,12 +143,18 @@ internal sealed class TurnOrder
 
         _all.Clear();
         List<Combatant> moved = [];
+        HashSet<Guid> numberedBefore = [];
 
         foreach (var was in past.Combatants)
         {
             if (!now.Remove(was.Id, out var current))
             {
                 continue;
+            }
+
+            if (was.HadNumber)
+            {
+                numberedBefore.Add(was.Id);
             }
 
             var restored = current with
@@ -170,9 +176,9 @@ internal sealed class TurnOrder
             HadNumber = combatant.Number is not null,
         }));
 
-        // Numbers given or changed since count as if this turn had been the first to see them.
         moved.ForEach(Place);
-        moved.ForEach(combatant => CountIfAddedAbove(combatant.Id, acting.Id, firstNumber: true));
+        moved.ForEach(combatant =>
+            CountIfAddedAbove(combatant.Id, acting.Id, firstNumber: !numberedBefore.Contains(combatant.Id)));
 
         _comingIn.Clear();
         _comingIn.AddRange(past.ComingIn.Where(id => Find(id) is not null));
