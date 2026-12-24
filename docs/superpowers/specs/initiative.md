@@ -72,7 +72,8 @@ and a correction request to the DM.
 
 - **Creating an encounter adds everyone at the table except the DM.** Someone who joins during setup
   is added too, unless the DM already removed them from this encounter. Someone who joins after the
-  start is not; the DM can add them.
+  start is not; the DM can add them. A player who plays a character the DM handed them counts as already
+  in.
 - **Every combatant has one owner: a participant or the DM.** A participant can own several (their
   character plus a companion or a summon), each its own entry with its own initiative and status. The
   DM can hand a combatant to a participant or take it back.
@@ -81,7 +82,7 @@ and a correction request to the DM.
   goblins adds them once and gets six entries, "Goblin 1" to "Goblin 6".
 - **A name never gives a hidden combatant away.** Players see the names they would see if the hidden
   ones did not exist. A revealed combatant is named as if the DM had just added it. Names players can
-  already see do not change.
+  already see do not change. On the DM's screen, a hidden one keeps its name until someone in sight has it.
 - **Limits:** 50 combatants, 20 per add, and names of up to 32 characters, cleaned and bounded like a
   display name (session-layer R-1.3j).
 - Each combatant shows: display name, initiative value, and status markers. No portraits or
@@ -170,7 +171,9 @@ and a correction request to the DM.
 - A player may end the turn of a combatant they own. DM-controlled combatants' turns are ended by the
   DM, who can end any turn. This keeps players moving without letting anyone advance past someone
   else. A request to end a turn names that turn, so a repeated or late one does nothing, unless
-  the DM has pressed Back to that same turn since.
+  the DM has pressed Back to that same turn since. "Take my turn next" names the turn the player was shown,
+  so a late one from an earlier deferral does nothing. After a Back, one may be dropped or an old one may
+  count.
 - **Removing the current combatant, or marking it defeated, starts the next turn.**
 - **If nobody can act, there is no current turn,** and the DM is told so.
 - **The DM can jump to any combatant,** which starts their turn now. The round and the order stay as
@@ -188,6 +191,7 @@ and a correction request to the DM.
     is undone too.
   - It passes over turns whose combatant has since been defeated or removed in some other way, and turns
     it cannot restore because the encounter is full or that player has been added again.
+  - It passes over a deferral that handed the turn straight back (R-3.8), which is not a turn of its own.
   - It reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
 
 **Acceptance criteria**
@@ -291,7 +295,8 @@ the feature is that the players do not know the thing is there.
   round does not go up until they have gone.
 - **They keep the new place in later rounds,** and keep their number.
 - **Defer is always offered on your turn,** even when nobody else is left this round. Their turn then
-  simply starts again. Greying it out would say who is, or is not, still to act.
+  simply starts again, and Back does not count that as an earlier turn. Greying it out would say who is,
+  or is not, still to act.
 
 **Acceptance criteria**
 - **A-3.15** Mara (21), Goblin (15) and Eli (14) are in order. Mara defers, then asks to take their
@@ -367,12 +372,15 @@ The rest of the rules are in [the design](2026-12-24-initiative-design.md), unde
 - **A player is told in their own FFXIV chat log** when they are next ("You're next, after Mara.") and
   when their turn starts ("It's your turn."). Each of these two lines plays the sound `<se.3>` plays.
 - "A fight is starting. Roll initiative." is a third line, with no sound.
-- A player with several combatants is told which one is meant: "Wolf is next, after Mara."
+- A player with several combatants is told which one is meant: "Wolf is next, after Mara." and "It's
+  Wolf's turn."
+- When nobody is shown as acting yet, the first line is just "You're next."
 - **Alerts are worked out from the view the player already has,** so they cannot say more than the panel
   does.
-- **Each is given at most once per shown turn,** including after a reconnect. If a defeat, a jump or a
-  deferral makes someone next mid-turn, they are told then. Someone who is both acting and next hears
-  only that it is their turn.
+- **Each is given at most once while a turn is shown,** including after a reconnect, and the roll line
+  once per encounter. After Back, a player is told again only if where they stand has changed: from
+  acting back to next, for example. If a defeat, a jump or a deferral makes someone next mid-turn, they
+  are told then. Someone who is both acting and next hears only that it is their turn.
 - The DM gets no alerts, and a defeated combatant raises none.
 - **One setting, on by default,** turns them off: "Tell me in game chat when a fight starts, when I'm
   next, and when it's my turn".
@@ -415,11 +423,15 @@ The rest of the rules are in [the design](2026-12-24-initiative-design.md), unde
 - The tracker is a tab in the panel, below Session on the rail (core-skeleton R-0.3).
 - **The card at the top says whose turn it is, or what is awaited, and holds the main buttons. It never
   scrolls away;** only the list scrolls.
-- **A player's own rows carry a small "you" tag** in the notes column, where "set by DM" goes. It is
-  never in parentheses, which mean only the person behind the speaker (product-overview Session panel
-  item 12).
+- **A player's own rows carry a small "you" tag** among the row's notes, where "set by DM" goes. Notes
+  stand beside the name, or under it when they would squeeze it. The tag is never in parentheses, which
+  mean only the person behind the speaker (product-overview Session panel item 12).
 - **With no encounter,** the DM is offered one to create and a player is told there is none. With no
   session, everyone sees the same empty state as Chat.
+- **A double click counts once.** The buttons that move the encounter on ignore a press within half a second
+  of the change that put them there.
+- Removing a combatant once the encounter has started asks first, as ending it does.
+- While the session is reconnecting or closing, one line above the card says so.
 - Layout and wording are in [the design](2026-12-24-initiative-design.md), under "The Initiative tab".
 
 **Acceptance criteria**

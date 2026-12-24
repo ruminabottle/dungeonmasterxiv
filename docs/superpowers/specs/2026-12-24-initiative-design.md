@@ -55,7 +55,7 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - Someone who joins during setup is added too, unless the DM already removed them from this fight.
   Someone who joins after the start is not; the DM adds them. **(call)**
 - The DM adds monsters by name, how many, bonus, and Hidden. **+ Add** also lists players at the table
-  who are not in the fight.
+  who are not in the fight. A player who plays a character the DM handed them counts as already in.
 - "Goblin × 2" becomes Goblin 1 and Goblin 2. One monster gets no number unless the name is taken.
 - **Names must not give a hidden monster away (call).** Players see the names they would see if the
   hidden monsters did not exist. A revealed monster is named as if the DM had just added it: "Goblin"
@@ -119,6 +119,7 @@ happened. The plugin listing already advertises initiative, and nothing implemen
   - It passes over turns whose combatant has since been defeated or removed in some other way. It also
     passes over a turn it cannot restore, because the removed combatant no longer fits in a full fight,
     or because that player has been added again.
+  - It passes over a deferral that handed the turn straight back, which is not a turn of its own.
   - It reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
 - Removing the current combatant, or marking it defeated, starts the next turn. **(call)**
 - If nobody can act, there is no current turn and the DM sees "Nobody left to act". **(call)**
@@ -216,9 +217,10 @@ clue they may get.**
 - A third line, "A fight is starting. Roll initiative.", has no sound. **(call)**
 - With several combatants, the line names the one meant: "Wolf is next, after Mara." **(call)**
 - **The client works alerts out from the players' view,** so they cannot say more than the panel does.
-- Each is given at most once per shown turn, including after a reconnect. If a defeat, jump or deferral
-  makes someone next mid-turn, they are told then. Someone who is both acting and next hears only that
-  it is their turn. **(call)**
+- Each is given at most once while a turn is shown, including after a reconnect, and the roll line once
+  per fight. After Back, a player is told again only if where they stand has changed. If a defeat, jump or
+  deferral makes someone next mid-turn, they are told then. Someone who is both acting and next hears only
+  that it is their turn. **(call)**
 - The DM gets none, and a defeated combatant raises none. **(call)**
 - One setting, on by default: "Tell me in game chat when a fight starts, when I'm next, and when it's my
   turn".
@@ -228,8 +230,9 @@ clue they may get.**
 
 ## The Initiative tab
 
-A third tab on the rail, below Session, with a crossed-swords icon. It follows the approved mockups
-(spotlight layout), which are local files and not in the repository. In text:
+A third tab on the rail, below Session, with a raised-fist icon, because the icon set has no crossed
+swords. It follows the approved mockups (spotlight layout), which are local files and not in the
+repository. In text:
 
 ```
 DM, fight running                        Player, on their turn
@@ -285,7 +288,8 @@ DM, setting up                           Player, setting up
 - **The host checks every request:** the sender owns the combatant, the phase allows it, and a roll is
   exactly one d20 plus a bonus in range. End and Defer name the turn they mean, so a repeated or late
   one does nothing. The one limit: if the DM has pressed Back to that same turn since, a late duplicate
-  ends it again.
+  ends it again. "Take my turn next" names the turn the player was shown, and counts if that turn was
+  shown since they deferred. After a Back, one may be dropped or an old one may count.
 - **Requests wait out a dropped connection** as chat does (`MemberMessage`).
 - **The view goes out** on every change to it, to a player on admission and on resume, and to everyone
   when the host's own connection comes back, since views sent as it dropped may be lost. Otherwise the
