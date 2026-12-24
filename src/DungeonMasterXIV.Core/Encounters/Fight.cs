@@ -348,7 +348,8 @@ public sealed class Fight : IReadOnlyFight
 
     private bool ChangeNumber(Combatant combatant, int? number, bool setByDm)
     {
-        if (combatant.Number == number && combatant.SetByDm == setByDm)
+        // A roll the DM sets to the same number is still a roll.
+        if (combatant.Number == number)
         {
             return false;
         }
@@ -360,7 +361,7 @@ public sealed class Fight : IReadOnlyFight
             SetByDm = setByDm,
         };
 
-        if (combatant.Deferring || combatant.Number == number)
+        if (combatant.Deferring)
         {
             _order.Replace(changed);
             return Commit();

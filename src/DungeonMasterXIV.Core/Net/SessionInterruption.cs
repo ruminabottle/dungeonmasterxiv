@@ -77,6 +77,28 @@ internal sealed class SessionInterruption
 
     public bool Reconnecting => Grace.IsRunning || Seat.IsRunning;
 
+    /// <summary>Rises each time the path to the host breaks. What was sent just before may be lost.</summary>
+    public int Breaks { get; private set; }
+
+    public void HostWentAway()
+    {
+        if (!Grace.IsRunning)
+        {
+            Breaks++;
+        }
+
+        Grace.HostLost();
+    }
+
+    public void HostCameBack()
+    {
+        // The host can be back before the relay notices that it was gone.
+        if (!Grace.HostReturned())
+        {
+            Breaks++;
+        }
+    }
+
     public void Fail(SessionFailure failure)
     {
         var dropped = failure == SessionFailure.ConnectionLost
@@ -90,6 +112,11 @@ internal sealed class SessionInterruption
 
         if (dropped && _join.Phase == JoinPhase.Admitted)
         {
+            if (!Seat.IsRunning)
+            {
+                Breaks++;
+            }
+
             Seat.HostLost();
             _join.StartResuming();
             return;

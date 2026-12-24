@@ -116,7 +116,7 @@ internal sealed class InitiativeTab
 
         if (!_coordinator.InASession)
         {
-            if (EmptyState.Draw(_fonts, "No session yet", "Rolls you make here are only seen by you.", "Go to Session"))
+            if (EmptyState.Draw(_fonts, "No session yet", "Host or join a session to run a fight.", "Go to Session"))
             {
                 _showSession();
             }
@@ -127,7 +127,12 @@ internal sealed class InitiativeTab
         var view = _coordinator.CurrentFightView;
         if (view.Phase == FightViewPhase.None)
         {
-            EmptyState.Draw(_fonts, "No fight right now", "When your DM starts one, you'll see it here.");
+            EmptyState.Draw(
+                _fonts,
+                "No fight right now",
+                _coordinator.HostLacksFights
+                    ? "Your DM's plugin needs updating for initiative."
+                    : "When your DM starts one, you'll see it here.");
             return;
         }
 

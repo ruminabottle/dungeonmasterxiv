@@ -99,6 +99,10 @@ internal static class FightText
         };
     }
 
+    /// <summary>Whether anyone is without a number, or any of the DM's own.</summary>
+    public static bool AnyoneToRollFor(IReadOnlyFight fight, bool monstersOnly) =>
+        fight.Combatants.Any(c => c.Number is null && (!monstersOnly || c.OwnerSeat is null));
+
     /// <summary>What the DM's row says after the name. A player running a monster comes last, where there is room to cut.</summary>
     public static NamedLine DmNote(IReadOnlyFight fight, Combatant combatant, IReadOnlyList<TablePlayer> table)
     {
@@ -136,7 +140,7 @@ internal static class FightText
             notes.Add(number);
         }
 
-        if (owner is null || combatant.OwnerSeat == combatant.CharacterOf)
+        if (owner is null || combatant.OwnerSeat == combatant.CharacterOf || owner.Name == combatant.Name)
         {
             return string.Join(Separator, notes);
         }
@@ -295,9 +299,13 @@ internal static class FightText
     public static FightViewRow? ToRoll(FightView view) =>
         view.Rows.FirstOrDefault(row => row is { Yours: true, Number: null, Defeated: false });
 
-    /// <summary>Those of this player's combatants who can come back in.</summary>
+    /// <summary>Those of this player's combatants who are deferring.</summary>
     public static List<FightViewRow> DeferringOf(FightView view) =>
         [.. view.Rows.Where(row => row is { Yours: true, Deferring: true, Defeated: false })];
+
+    /// <summary>Those of them with a reason to ask: one who is shown as next already has their turn coming.</summary>
+    public static List<FightViewRow> CanComeIn(FightView view) =>
+        [.. DeferringOf(view).Where(row => row.Id != view.NextId)];
 
     public static bool OwnsSeveral(FightView view) => view.Rows.Count(row => row.Yours) > 1;
 

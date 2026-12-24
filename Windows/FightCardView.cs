@@ -28,9 +28,12 @@ internal sealed class FightCardView
 
     private readonly PressGuard<(int TimesBack, int MenuChoices)> _backGuard = new();
 
-    private readonly PressGuard<(Guid? Turn, int Deferring, int ComeInChoices)> _playerGuard = new();
+    private readonly PressGuard<(Guid? Turn, Guid? ComeIn, int CanComeIn, int ComeInChoices)> _playerGuard = new();
 
     private readonly PressGuard<Guid?> _rollGuard = new();
+
+    /// <summary>During the fight the DM's roll buttons come and go, so one can turn up under a double click on another.</summary>
+    private readonly PressGuard<(FightPhase? Phase, bool Monsters, bool Anyone, int MenuChoices)> _dmRollGuard = new();
 
     private TimeSpan _now;
 
@@ -40,6 +43,8 @@ internal sealed class FightCardView
     private int _comeInChoices;
 
     private AskedOfFight? _asked;
+
+    private int _breaks;
 
     /// <summary>The view a request could not be sent from; the reason shows until the view changes.</summary>
     private FightView? _notSentFrom;
@@ -58,11 +63,20 @@ internal sealed class FightCardView
         _now = now;
         _nextGuard.Watch((fight?.TurnId ?? Guid.Empty, menuChoices), now);
         _backGuard.Watch((_timesBack, menuChoices), now);
-        _playerGuard.Watch((view.TurnId, FightText.DeferringOf(view).Count, _comeInChoices), now);
+        _dmRollGuard.Watch(
+            (fight?.Phase,
+                fight is not null && FightText.AnyoneToRollFor(fight, monstersOnly: true),
+                fight is not null && FightText.AnyoneToRollFor(fight, monstersOnly: false),
+                menuChoices),
+            now);
+        var canComeIn = FightText.CanComeIn(view);
+        _playerGuard.Watch((view.TurnId, canComeIn.FirstOrDefault()?.Id, canComeIn.Count, _comeInChoices), now);
         _rollGuard.Watch(FightText.ToRoll(view)?.Id, now);
 
-        if (_asked is { } asked && !FightText.IsPending(asked, view))
+        // What was asked just before a break may be lost, so the player is not left waiting for it.
+        if (_breaks != _coordinator.Breaks || (_asked is { } asked && !FightText.IsPending(asked, view)))
         {
+            _breaks = _coordinator.Breaks;
             _asked = null;
         }
 
@@ -82,17 +96,7 @@ internal sealed class FightCardView
         var row = WrappingRow.Within(Card.InnerWidth());
         if (fight.Phase == FightPhase.Setup)
         {
-            var unrolled = fight.Combatants.Where(combatant => combatant.Number is null).ToList();
-            if (row.Button("Roll monsters", unavailable: unrolled.Any(c => c.OwnerSeat is null) ? null : "No monsters left to roll for"))
-            {
-                host.RollMonsters();
-            }
-
-            if (row.Button("Roll everyone left", unavailable: unrolled.Count > 0 ? null : "Everyone has a number"))
-            {
-                host.RollEveryoneLeft();
-            }
-
+            DrawRolls(ref row, fight);
             if (row.Button("Start fight", primary: true, unavailable: fight.Combatants.Count > 0 ? null : "Add someone first"))
             {
                 host.Start();
@@ -119,14 +123,48 @@ internal sealed class FightCardView
             host.Next();
         }
 
+        DrawRolls(ref row, fight);
         DrawNext(row, FightText.DmNext(fight));
+        if (host.JustRestored)
+        {
+            using var meta = _fonts.Meta.Push();
+            ImGui.PushStyleColor(ImGuiCol.Text, Palette.Warning);
+            ImGui.TextWrapped("Check whose turn it is. After a crash, the last couple of seconds may be missing.");
+            ImGui.PopStyleColor();
+        }
+    }
+
+    /// <summary>The DM's roll buttons: always there in setup, and during the fight only while someone needs them.</summary>
+    private void DrawRolls(ref WrappingRow row, IReadOnlyFight fight)
+    {
+        var monsters = FightText.AnyoneToRollFor(fight, monstersOnly: true);
+        var anyone = FightText.AnyoneToRollFor(fight, monstersOnly: false);
+        var setup = fight.Phase == FightPhase.Setup;
+        if ((setup || monsters)
+            && row.Button("Roll monsters", unavailable: monsters ? null : "No monsters left to roll for")
+            && (setup || _dmRollGuard.Allows(_now)))
+        {
+            _coordinator.Fight.RollMonsters();
+        }
+
+        if ((setup || anyone)
+            && row.Button("Roll everyone left", unavailable: anyone ? null : "Everyone has a number")
+            && (setup || _dmRollGuard.Allows(_now)))
+        {
+            _coordinator.Fight.RollEveryoneLeft();
+        }
     }
 
     public void DrawForPlayer(FightView view)
     {
         using var card = Card.Begin(Palette.SurfaceRaised, Palette.Gold);
-        DrawStatus(FightText.PlayerStatus(view, _asked));
+        var canAsk = _coordinator.CanRequestFight;
+        DrawStatus(FightText.PlayerStatus(view, canAsk ? _asked : null));
         DrawHeadline(FightText.PlayerHeadline(view));
+        if (!canAsk)
+        {
+            return;
+        }
 
         var toRoll = FightText.ToRoll(view);
         if (view.Phase == FightViewPhase.Running)
@@ -152,7 +190,7 @@ internal sealed class FightCardView
     private void DrawTurnButtons(FightView view)
     {
         var acting = FightText.Find(view, view.ActingId) is { Yours: true } yours ? yours : null;
-        var deferring = FightText.DeferringOf(view);
+        var deferring = FightText.CanComeIn(view);
         var row = WrappingRow.Within(Card.InnerWidth());
 
         if (acting is not null)

@@ -10,7 +10,6 @@ namespace DungeonMasterXIV.Net;
 public sealed class HostFight
 {
     private readonly SessionAudience _audience;
-    private readonly MemberDrops _drops;
     private readonly HostStream _stream;
     private readonly FightBroadcast _broadcast;
     private readonly IDieRoller _dice;
@@ -18,17 +17,16 @@ public sealed class HostFight
     // By the seat whose character it was rolled for. Monsters keep the bonus the DM gave them.
     private readonly Dictionary<string, int> _lastBonuses = new(StringComparer.Ordinal);
     private Fight? _fight;
+    private int? _restoredAt;
 
     internal HostFight(
         SessionAudience audience,
-        MemberDrops drops,
         HostStream stream,
         FightBroadcast broadcast,
         IDieRoller dice,
         Func<bool> hosting)
     {
         _audience = audience;
-        _drops = drops;
         _stream = stream;
         _broadcast = broadcast;
         _dice = dice;
@@ -75,8 +73,13 @@ public sealed class HostFight
         }
 
         _fight = fight;
-        return Changed();
+        Changed();
+        _restoredAt = Revision;
+        return true;
     }
+
+    /// <summary>True from when a running fight is put back until the first change to it.</summary>
+    public bool JustRestored => _fight is { Phase: FightPhase.Running } && _restoredAt == Revision;
 
     public bool End()
     {
@@ -134,9 +137,6 @@ public sealed class HostFight
     /// <summary>The member in this seat, connected or not, or null once they have left.</summary>
     public AdmittedPeer? MemberIn(string seat) =>
         _audience.Recipients.FirstOrDefault(peer => SeatKey.For(peer) == seat);
-
-    public bool IsConnected(string seat) =>
-        MemberIn(seat) is { } peer && _drops.WhenDropped(peer.PeerCode) is null;
 
     /// <summary>Adds someone just admitted while the fight is being set up, and always sends them their view.</summary>
     internal void Joined(AdmittedPeer peer)
