@@ -186,6 +186,11 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
+        if (_sessionCoordinator.Host is { Phase: HostingPhase.Hosting, Code: { } acceptedCode })
+        {
+            _hostingCampaign.CodeAccepted(acceptedCode);
+        }
+
         RememberWhoWeAre();
     }
 

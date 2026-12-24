@@ -19,6 +19,9 @@ internal sealed class SessionTab
         "Your session code changed while you were disconnected, because it was taken by another "
         + "session. Your players are still holding the old one - read them the new code below.";
 
+    private const string UsualCodeTakenNotice =
+        "Your usual code is in use, so this session has a new one. Your campaign is unaffected - share the new code.";
+
     private readonly SessionCoordinator _coordinator;
 
     private readonly UiFonts _fonts;
@@ -131,7 +134,7 @@ internal sealed class SessionTab
         if (ActionRow.Primary("Start session"))
         {
             _hosting.StartFor();
-            _coordinator.StartHosting();
+            _coordinator.StartHosting(_hosting.UsualCode);
         }
     }
 
@@ -158,6 +161,11 @@ internal sealed class SessionTab
             {
                 host.AcknowledgeCodeChange();
             }
+        }
+
+        if (host.UsualCodeTaken && Banner.Draw(_fonts, BannerKind.Warning, UsualCodeTakenNotice, "I have told them"))
+        {
+            host.AcknowledgeCodeChange();
         }
 
         if (host.Code is { } code)

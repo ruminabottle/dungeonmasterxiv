@@ -178,14 +178,15 @@ public sealed class SessionCoordinator
     /// <summary>How many sessions this client has started hosting or asked to join; changes once per start.</summary>
     public int SessionStarts { get; private set; }
 
-    public void StartHosting()
+    /// <summary>Starts a session under the campaign's usual code, or a random one when it has none.</summary>
+    public void StartHosting(SessionCode? usualCode = null)
     {
         SessionStarts++;
         _hostAnnouncedAudiences = false;
         _stream.Clear();
         Membership.Undelivered = 0;
         Membership.ForgetClosing();
-        _hosting.Start();
+        _hosting.Start(usualCode);
     }
 
     public void StopHosting(DateTimeOffset endedAt)

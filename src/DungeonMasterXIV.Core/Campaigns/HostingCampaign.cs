@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DungeonMasterXIV.Net;
 
 namespace DungeonMasterXIV.Campaigns;
 
@@ -51,8 +52,20 @@ public sealed class HostingCampaign
         _startNew = false;
 
         Current.LastHostedUtc = DateTimeOffset.UtcNow;
-        _store.Save(Current);
+        _store.TrySave(Current);
         return Current;
+    }
+
+    /// <summary>The code to ask the relay for first, or null when the campaign has no valid one yet.</summary>
+    public SessionCode? UsualCode => SessionCode.TryParse(Current?.PreferredCode, out var code) ? code : null;
+
+    /// <summary>Stores the code the relay accepted, so the next session asks for it; does nothing when it is already stored.</summary>
+    public void CodeAccepted(SessionCode code)
+    {
+        if (Current is { } campaign && campaign.PreferredCode != code.Value)
+        {
+            _store.SetPreferredCode(campaign.CampaignId, code);
+        }
     }
 
     public void Ended() => Current = null;
