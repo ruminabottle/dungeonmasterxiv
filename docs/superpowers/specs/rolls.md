@@ -215,6 +215,8 @@ left, dropped, reconnected), each timed.
 - **The DM keeps several NPC speakers on hand at once** and picks one per line or roll: the combatants
   they own in the current encounter (initiative R-3.2), plus NPC names they add. A line reads
   `[DM] Goblin Archer (Ramon)`, and the session log names the Goblin Archer. Switching is one action.
+  Speaking as a hidden combatant would name it to players, so that must be settled when NPC speakers are
+  built.
 - **The parenthetical is never dropped from a rendered surface:** not from the echo, not on a narrow
   window. `Character (Player)` fits one line of plain text, so the echo carries it too.
 - The reason is **attribution**: a reader needs to know who is speaking. It is not a defence against

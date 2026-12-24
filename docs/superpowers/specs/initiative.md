@@ -82,8 +82,8 @@ and a correction request to the DM.
 - **A name never gives a hidden combatant away.** Players see the names they would see if the hidden
   ones did not exist. A revealed combatant is named as if the DM had just added it. Names players can
   already see do not change.
-- **Limits:** 50 combatants, 20 per add, and names of up to 32 characters, cleaned like a display name
-  (session-layer R-1.3j).
+- **Limits:** 50 combatants, 20 per add, and names of up to 32 characters, cleaned and bounded like a
+  display name (session-layer R-1.3j).
 - Each combatant shows: display name, initiative value, and status markers. No portraits or
   thumbnails.
 - The DM can remove a combatant mid-encounter.
@@ -108,8 +108,9 @@ and a correction request to the DM.
   it lands in the roster. The modifier field keeps its value for the rest of the session.
 - **Each combatant rolls once per encounter.** The DM can clear a number to allow another roll.
 - The DM can roll at once for every DM-controlled combatant without a number ("Roll monsters"), or for
-  everyone without one ("Roll everyone left"). For a player's own character, that uses the last bonus
-  the host saw from that player this session, or +0.
+  everyone without one ("Roll everyone left"). A player's own character uses the last bonus the host
+  accepted from them this session, or +0. A monster always uses the bonus the DM typed, even when handed
+  to a player.
 - **A player's initiative roll also appears in Chat** as an ordinary public roll card labelled
   "Initiative", and in saved logs as an ordinary roll. The label never carries a combatant's name,
   because an export names nobody (product-overview D-20).
@@ -168,7 +169,8 @@ and a correction request to the DM.
 - The round number is visible.
 - A player may end the turn of a combatant they own. DM-controlled combatants' turns are ended by the
   DM, who can end any turn. This keeps players moving without letting anyone advance past someone
-  else. A request to end a turn names that turn, so a repeated or late one does nothing.
+  else. A request to end a turn names that turn, so a repeated or late one does nothing, unless
+  the DM has pressed Back to that same turn since.
 - **Removing the current combatant, or marking it defeated, starts the next turn.**
 - **If nobody can act, there is no current turn,** and the DM is told so.
 - **The DM can jump to any combatant,** which starts their turn now. The round and the order stay as
@@ -184,7 +186,8 @@ and a correction request to the DM.
     added above the current turn, and has since been corrected to below it, is still to go.
   - It undoes the click that ended the turn. If that marked the combatant defeated or removed it, that
     is undone too.
-  - It passes over turns whose combatant has since been defeated or removed in some other way.
+  - It passes over turns whose combatant has since been defeated or removed in some other way, and turns
+    it cannot restore because the encounter is full or that player has been added again.
   - It reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
 
 **Acceptance criteria**
@@ -197,7 +200,8 @@ and a correction request to the DM.
 - **A-3.8** Advancing the turn moves the highlight on every client that supports encounters (R-3.7),
   unless the new turn is a hidden combatant's (R-3.9).
 - **A-3.10** A player can end their own turn; a player cannot end a DM-controlled combatant's turn.
-- **A-3.10a** A player's request to end a turn arrives twice: one turn ends, not two.
+- **A-3.10a** A player's request to end a turn arrives twice, with no Back in between: one turn ends,
+  not two.
 - **A-3.13** The DM presses Next and then Back: the turn, round, order, deferrals and who has gone are
   as they were before Next. If the DM changed a number in between, it keeps its new value, and that
   combatant is placed by it.
@@ -246,9 +250,9 @@ the feature is that the players do not know the thing is there.
 - **A-3.11a** Nothing a client at None receives lets it infer the hidden combatant exists — not a
   count, not a gap in an ordering, not a timing, and not any other channel. **The one permitted clue is
   a pause:** on the last turn players could see, or before the first one. An update sent because of a
-  hidden change is not a pause, and fails. R-3.9 lists the cases accepted beyond this. Assessed over
-  what the client receives, not what it displays. The list above is illustrative, not exhaustive, and
-  this criterion is written over the whole received stream so a further channel is covered without
+  hidden change is not a pause, and fails. The cases R-3.9 lists as accepted do not fail this. Assessed
+  over what the client receives, not what it displays. The list above is illustrative, not exhaustive,
+  and this criterion is written over the whole received stream so a further channel is covered without
   amending it.
 - **A-3.11b** With a hidden combatant present, nothing on a player's screen reveals its existence.
   This is the rendering half, with the same permitted pause; A-3.11a is the one that can catch
@@ -315,19 +319,32 @@ the feature is that the players do not know the thing is there.
 - **Other visible changes still appear at once.** Someone added, or whose number changes, is placed as
   if the shown turn were still going on.
 - **Nothing is sent when a hidden change leaves the players' view the same.** An identical update is
-  itself a clue.
+  itself a clue. The same view is sent again only to a player who is admitted or reconnects, and to
+  everyone when the host's own connection comes back.
 - **Combatant and turn ids are random.** Totals, such as how many are in the encounter, are on the DM's
   screen only.
 - **After a player ends their turn or defers,** the card says "Ending your turn…" or "Deferring…" and
   the button stays usable until the view moves on. It looks the same whether a hidden combatant is
   acting or the connection is slow.
-- **These cases are accepted:**
+- **These cases are accepted,** beyond the pause:
   - If everyone players can see is out of the encounter, hidden combatants may use up whole rounds, and
     the round number players see can then skip.
   - When the DM jumps to a hidden combatant, those passed over lose their turn as with any jump, even if
     players were shown them as next.
   - Once a hidden combatant has opened the next round, anyone in sight who is added, renumbered, or
     brought back from defeated acts in the new round. They may wait longer than they would have.
+  - When the DM jumps away from a hidden combatant that has opened the next round, players see the
+    target act in that new round, where the jump would otherwise have stayed in the old one.
+  - When Back returns to an earlier hidden turn in the same pause, a "take my turn next" pressed since
+    is dropped, and who is next can change while the shown turn stays.
+  - After Back, combatants tied on a number that was changed since can stand in another order than
+    players saw before. This can also happen with nothing hidden.
+  - If the shown player's combatant is removed and added again during a pause, it can act straight after
+    the pause, although players were shown someone else as next.
+  - If the shown combatant is defeated during a pause, players can still see it as next until their view
+    moves on, because its defeat is held back.
+  - If a hidden combatant opens the encounter, one revealed above it before any turn is shown can be
+    shown as next, and then wait for the next round.
 
 The rest of the rules are in [the design](2026-12-24-initiative-design.md), under "Hidden enemies".
 
@@ -381,8 +398,9 @@ The rest of the rules are in [the design](2026-12-24-initiative-design.md), unde
   stood, with its hidden, defeated and deferring combatants. Players are matched to their combatants by
   participant id as they return.
 - Earlier turns are not saved, so Back starts empty (R-3.5).
-- **An encounter that cannot be read never stops the campaign from opening.** The campaign opens without
-  it, and a line in the plugin's log says so.
+- **An encounter that cannot be read, or that a newer version saved, is set aside.** The campaign opens
+  without it, and one line in the plugin's log says so. Its data stays in the campaign's file until the
+  DM starts a new encounter.
 
 **Acceptance criteria**
 - **A-3.18** Kill the DM's client mid-encounter, a few seconds after a change, and host the campaign
@@ -390,13 +408,16 @@ The rest of the rules are in [the design](2026-12-24-initiative-design.md), unde
   there.
 - **A-3.18a** A player who returns to that session owns the same combatants and can end their turn.
 - **A-3.18b** Damage only the saved encounter: the campaign still opens, with its roster, and no
-  encounter is running.
+  encounter is running. The damaged data is still in the file until the DM starts a new encounter.
 
 ### R-3.12 The Initiative tab
 
 - The tracker is a tab in the panel, below Session on the rail (core-skeleton R-0.3).
 - **The card at the top says whose turn it is, or what is awaited, and holds the main buttons. It never
   scrolls away;** only the list scrolls.
+- **A player's own rows carry a small "you" tag** in the notes column, where "set by DM" goes. It is
+  never in parentheses, which mean only the person behind the speaker (product-overview Session panel
+  item 12).
 - **With no encounter,** the DM is offered one to create and a player is told there is none. With no
   session, everyone sees the same empty state as Chat.
 - Layout and wording are in [the design](2026-12-24-initiative-design.md), under "The Initiative tab".
