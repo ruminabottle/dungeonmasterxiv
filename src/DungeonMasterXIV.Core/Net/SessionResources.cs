@@ -2,7 +2,7 @@ using System;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Holds host admission, member and recording state; clears it, the inbox and grace when hosting stops.</summary>
+/// <summary>Holds host admission, member and recording state; clears it, the inbox and grace when hosting stops and before a session starts.</summary>
 internal sealed class SessionResources
 {
     private readonly AdmissionControl _admissions;

@@ -184,6 +184,7 @@ public sealed class SessionCoordinator
         SessionStarts++;
         _hostAnnouncedAudiences = false;
         _stream.Clear();
+        _received.Clear();
         Membership.Undelivered = 0;
         Membership.ForgetClosing();
         _hosting.Start(usualCode);
@@ -204,8 +205,10 @@ public sealed class SessionCoordinator
         SessionStarts++;
         _hostAnnouncedAudiences = false;
         _stream.Clear();
+        _received.Clear();
         Membership.Undelivered = 0;
         Membership.ForgetClosing();
+        _resources.Release();
         _joiner.Request(code, name, claimedParticipantId);
     }
 

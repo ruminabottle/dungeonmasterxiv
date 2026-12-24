@@ -30,6 +30,7 @@ public sealed class HostSession
         Phase = HostingPhase.Registering;
         Code = code;
         _askingForUsualCode = isUsual;
+        SupersededCode = null;
         UsualCodeTaken = false;
         Failure = SessionFailure.None;
     }
