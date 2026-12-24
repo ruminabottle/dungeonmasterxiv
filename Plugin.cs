@@ -108,7 +108,7 @@ public sealed class Plugin : IDalamudPlugin
             characterName,
             () => _hostingCampaign.Current,
             _campaignStore.Save,
-            new CampaignStorageView(_campaignStore, new CampaignDeletion(_campaignStore, retainedLogs)),
+            new CampaignStorageView(_campaignStore, new CampaignDeletion(_campaignStore, retainedLogs, _hostingCampaign)),
             _fonts);
     }
 

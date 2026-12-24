@@ -13,6 +13,8 @@ internal sealed class CampaignStorageView
 {
     private readonly CampaignStore _store;
 
+    private readonly CampaignDeletion _deletion;
+
     private readonly DeletionPrompt _prompt;
 
     private IReadOnlyList<CampaignRow> _rows = Array.Empty<CampaignRow>();
@@ -22,6 +24,7 @@ internal sealed class CampaignStorageView
     public CampaignStorageView(CampaignStore store, CampaignDeletion deletion)
     {
         _store = store;
+        _deletion = deletion;
         _prompt = new DeletionPrompt(id => deletion.Delete(id), name => _store.DeleteUnreadable(name));
     }
 
@@ -88,24 +91,46 @@ internal sealed class CampaignStorageView
     {
         ImGui.PushID(row.CampaignId.ToString());
         ImGui.TextUnformatted(row.Label);
+        ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Palette.TextMuted, row.Detail);
-        ImGui.SameLine();
-
-        if (_prompt.IsAwaiting(row.CampaignId))
-        {
-            DrawConfirmation();
-        }
-        else if (ActionRow.Secondary("Delete"))
-        {
-            _prompt.Request(row.CampaignId);
-        }
+        DrawDeletion(row.CampaignId);
 
         ImGui.Separator();
         ImGui.PopID();
     }
 
+    private void DrawDeletion(Guid campaignId)
+    {
+        var awaiting = _prompt.IsAwaiting(campaignId);
+
+        if (_deletion.IsInUse(campaignId))
+        {
+            if (awaiting)
+            {
+                _prompt.Cancel();
+            }
+
+            ImGui.SameLine();
+            ImGui.TextColored(Palette.TextMuted, "In use");
+            return;
+        }
+
+        if (awaiting)
+        {
+            DrawConfirmation();
+            return;
+        }
+
+        ImGui.SameLine();
+        if (ActionRow.Secondary("Delete"))
+        {
+            _prompt.Request(campaignId);
+        }
+    }
+
     private void DrawConfirmation()
     {
+        ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Delete permanently?");
         ImGui.SameLine();
 

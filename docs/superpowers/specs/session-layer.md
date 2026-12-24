@@ -808,6 +808,8 @@ recognises them instead, at the admission prompt.**
 - **This lives in settings, under "Campaign storage", and nowhere else.** The host flow and the
   campaign picker never offer deletion. It is kept separate from the player's own storage (R-1.5b).
   Deleting asks for a deliberate confirmation that states what is lost.
+- **A campaign being hosted cannot be deleted.** Its row reads "In use" until the session ends, and a
+  confirmation opened before hosting began deletes nothing.
 - Nothing in this store, and nothing exported from it, links a participant across two different session
   codes (product-overview D-8).
 - **What leaves the machine is what the promise is about.** The DM's own local history may hold real
