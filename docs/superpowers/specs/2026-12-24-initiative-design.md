@@ -85,21 +85,31 @@ happened. The plugin listing already advertises initiative, and nothing implemen
   tie. Combatants without a number go last, in the order they were added.
 - **Starting fixes the order as a list, and from then on the list is the order.** Deferring moves
   people in it without changing their number.
-- During the fight, a combatant who is added, or whose number changes, is placed just before the first
-  one with a lower number. One placed above the current turn first acts next round. Changing the
-  current combatant's number does not end their turn. **(call)**
+- During the fight, a combatant who is added, or whose number changes, moves at once to just before the
+  first one with a lower number. Changing the current combatant's number does not end their turn.
+  **(call)**
 
 ### Turns
 
-- **Next** starts the next turn, skipping defeated and deferring combatants. After the last, the round
-  goes up by one and the list starts again.
+- **Next** starts the turn of the first combatant in the order who has not gone this round, skipping
+  defeated and deferring ones. When everyone has gone, the round goes up by one and the list starts
+  again.
+- **The host tracks who has gone this round, separately from the order.** So correcting a number never
+  costs anyone a turn or gives them two. Mara (21) is acting and is corrected to 10: Goblin (15) is
+  still next, and Mara does not go again this round. Someone added above the current turn counts as
+  having gone, and first acts next round. **(call)**
 - A player can end the turn of a combatant they own. The DM can end any turn.
-- **Jump** starts any combatant's turn now. The round and order stay as they are. Jumping to someone
-  deferring places them right after the interrupted turn. **(call)**
-- **Back** returns to the turn that was really taken before, and undoes any move, deferral or round
-  change made since. It keeps edits to numbers, names, hidden, defeated, and who is in the fight. Back
-  reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
-  **(call)**
+- **Jump** starts any combatant's turn now. The round and order stay as they are. Everyone above them
+  then counts as having gone this round, and everyone below as not. Jumping to someone deferring places
+  them right after the interrupted turn. **(call)**
+- **Back** returns to the turn that was really taken before. **(call)**
+  - It restores that turn's order, round, deferrals, and who had gone.
+  - It keeps later edits to numbers, names, hidden, defeated, and who is in the fight. Anyone added, or
+    whose number changed, since then is placed by number.
+  - **It undoes the click that ended the turn.** If that was marking the combatant defeated or removing
+    it, that is undone too, so Back fixes a misclick.
+  - It passes over turns whose combatant has since been defeated or removed in some other way.
+  - It reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
 - Removing the current combatant, or marking it defeated, starts the next turn. **(call)**
 - If nobody can act, there is no current turn and the DM sees "Nobody left to act". **(call)**
 - **End fight** asks first, then closes the tracker for everyone. Ending the session does not end the
@@ -138,10 +148,17 @@ clue they may get.**
   Deferring works the same way with "Deferring…", and players see the deferral only when their view
   moves on.
 - **Back** restores the shown turn of the turn it returns to.
+- **While a hidden combatant acts, the shown turn is frozen.** If the combatant being shown is defeated,
+  removed or hidden, players see that only when their view moves on, like a deferral. Without the hidden
+  enemy the view would have moved on at once, so showing it would be a clue. Other visible changes, such
+  as another combatant's number, still appear at once. **(call)**
+- **When nobody can act,** the view freezes in the same way. **(call)**
 - **Reveal** puts the combatant in the view at its real place at once. If it is acting, its turn is
   shown.
-- **Hiding** a visible combatant removes it from the view. If its turn was being shown, nobody is shown
-  as acting until the next visible turn. **(call)**
+- **Hiding** a visible combatant removes it from the view. If its turn is being shown, that waits until
+  the view moves on, and the DM's row says "hidden after this turn". **(call)**
+- **One exception to "only a pause":** when a hidden enemy opens the fight, players see "Round 1" with
+  nobody acting. No earlier turn exists to stay on.
 - **Only DM-owned combatants can be hidden,** and handing one to a player reveals it. This keeps one
   view for all players. **(call)**
 
@@ -197,8 +214,8 @@ DM, setting up                           Player, setting up
 - **The card never scrolls away.** Only the list scrolls.
 - **Player, someone else's turn:** "Goblin 1 is acting" and who is next. **While deferring:** the same,
   with **Take my turn next** and "If you wait, you go at the end of the round".
-- **Nobody shown as acting:** the card says "Round 1" and "Waiting for the first turn", or "Waiting for
-  the next turn" later in a fight. **(call)**
+- **Nobody shown as acting** happens only at the start: the card says "Round 1" and "Waiting for the
+  first turn". **(call)**
 - **⋯ on each row, DM only:** change or clear the number, move up or down within a tie, jump to their
   turn, defer or bring back in, hide or reveal, mark defeated or undo it, hand to a player or take
   back, remove.
@@ -257,8 +274,8 @@ Made in the same pull request as the code:
 - **initiative.md**
   - R-3.4 and A-3.1: the order is set at the start; deferring moves people in it.
   - R-3.5: add deferring, and Back as described here.
-  - R-3.6 and A-3.11a: a pause on the last visible turn is the one permitted clue. An update sent for a
-    hidden change is still a failure.
+  - R-3.6 and A-3.11a: a pause on the last visible turn, or before the first one, is the one permitted
+    clue. An update sent for a hidden change is still a failure.
   - A-3.4b (Limited): marked not built yet.
   - Out of scope: turn alerts are built and can be switched off. Timers are still not built. Note that
     bonuses may later come from character sheets.
@@ -270,8 +287,9 @@ Made in the same pull request as the code:
 - **First, in game:** a throwaway build that prints one line and plays the sound. The plugin has never
   written to game chat, and the alerts depend on it.
 - **Automated, following the repo's smoke-test policy, two small tests:**
-  1. A fight with a hidden enemy: over a full round, the views and the moments they are sent match the
-     same fight without it, ignoring random ids and time.
+  1. A fight with a hidden enemy: over a full round that includes a defeat while it acts, players get the
+     same sequence of views as in the same fight without it, ignoring random ids, when each arrives, and
+     an opening "nobody acting" view. No view is ever sent twice in a row.
   2. Defer, come back in, and finish the round: order, round and turn are right, and a repeated End does
      nothing.
 - **In game, solo:** both phases at the smallest panel size, hide and reveal, Back, and a fight resumed
