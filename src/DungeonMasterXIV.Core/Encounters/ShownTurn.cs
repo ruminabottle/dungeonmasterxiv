@@ -14,7 +14,7 @@ public sealed record ShownTurn(
 
     /// <summary>Takes in what has changed in players' sight, but not that this turn has ended.</summary>
     internal ShownChange Refresh(
-        IReadOnlyList<Combatant> all, int round, bool hiddenActs, Guid? revealed)
+        IReadOnlyList<Combatant> all, int round, bool hiddenActs, Guid? revealed, bool recount = true)
     {
         var seen = Combatants.ToDictionary(combatant => combatant.Id);
         var inSight = all.Where(now => !now.Hidden && now.Id != ActingId).ToList();
@@ -44,7 +44,7 @@ public sealed record ShownTurn(
 
         toPlace.ForEach(order.Place);
 
-        if (hiddenActs && orderRound == Round)
+        if (recount && hiddenActs && orderRound == Round)
         {
             renumbered.ForEach(now => order.CountIfAddedAbove(
                 now.Id, ActingId, firstNumber: IsNew(now) || !seen[now.Id].HadNumber));
@@ -66,42 +66,24 @@ public sealed record ShownTurn(
             : now with { HasGone = was.HasGone && !starts, JustAdded = was.JustAdded && !starts };
     }
 
-    /// <summary>What players have seen change since an earlier turn that Back returns to.</summary>
-    internal ShownChange ChangedSince(
-        IReadOnlyList<Combatant> past, IReadOnlyList<Combatant> all, int round)
+    /// <summary>Takes in that Back returned to a hidden turn, which decides who has gone.</summary>
+    /// <remarks>Moved are those added, or whose number changed, since that turn.</remarks>
+    internal ShownChange ReturnTo(IReadOnlyList<Combatant> all, int round, IReadOnlyCollection<Guid> moved)
     {
-        var before = past.ToDictionary(combatant => combatant.Id);
-        var others = Combatants.Where(now => now.Id != ActingId).ToList();
-        var renumbered = others
-            .Where(now => !before.TryGetValue(now.Id, out var was) || was.Number != now.Number)
-            .ToList();
-        var revived = others
-            .Where(now => !now.Defeated && before.TryGetValue(now.Id, out var was) && was.Defeated);
-
-        var inOrder = Combatants.Where(now => !now.Deferring).Select(now => now.Id).ToList();
-        var really = all.Where(now => now is { Hidden: false, Deferring: false }).Select(now => now.Id).ToList();
-        var moved = !really.Intersect(inOrder).SequenceEqual(inOrder.Intersect(really));
-
-        var judged = renumbered
-            .Where(now => now.JustAdded || !before.ContainsKey(now.Id))
-            .Concat(revived)
-            .Select(now => now.Id)
-            .ToHashSet();
-
-        var shown = round < OrderRound && round >= Round ? ReturnedTo(round, all, judged) : this;
-        if (OrderRound > Round && shown.Combatant.HasGone)
+        var change = WithGoneFrom(all, round).Refresh(all, round, hiddenActs: true, revealed: null, recount: false);
+        var order = new TurnOrder(change.Shown.Combatants, []);
+        var others = moved.Where(id => id != ActingId).ToList();
+        if (round == Round)
         {
-            judged.Add(ActingId);
+            others.ForEach(id => order.CountIfAddedAbove(id, ActingId, firstNumber: false));
         }
 
-        return new ShownChange(shown, moved ? inOrder : [], [.. judged]);
+        return change with { Shown = change.Shown with { Combatants = [.. order.All] }, Judged = others };
     }
 
-    // Back has undone the round a hidden turn opened. It was over for whoever changed since, so they have gone.
-    private ShownTurn ReturnedTo(int round, IReadOnlyList<Combatant> all, HashSet<Guid> changed)
+    private ShownTurn WithGoneFrom(IReadOnlyList<Combatant> all, int round)
     {
-        var gone = all.Where(now => now.HasGone).Select(now => now.Id).Concat(changed).Append(ActingId).ToHashSet();
-        var added = all.Where(now => now.JustAdded).Select(now => now.Id).ToHashSet();
+        var now = all.ToDictionary(combatant => combatant.Id);
         return this with
         {
             OrderRound = round,
@@ -109,8 +91,10 @@ public sealed record ShownTurn(
             [
                 .. Combatants.Select(seen => seen with
                 {
-                    HasGone = !seen.Deferring && gone.Contains(seen.Id),
-                    JustAdded = added.Contains(seen.Id),
+                    HasGone = now.GetValueOrDefault(seen.Id) is { Deferring: false } real
+                        ? real.HasGone
+                        : seen.Id == ActingId && round == Round,
+                    JustAdded = now.GetValueOrDefault(seen.Id) is { JustAdded: true },
                 }),
             ],
         };

@@ -104,9 +104,13 @@ happened. The plugin listing already advertises initiative, and nothing implemen
   them right after the interrupted turn, or, while a hidden combatant acts, right after the one players are
   shown. Hidden ones who had gone, the interrupted one included, do not go again. **(call)**
 - **Back** returns to the turn that was really taken before. **(call)**
-  - It restores that turn's order, round, deferrals, and who had gone.
+  - It restores that turn's order, round, deferrals, and who had gone. Anyone added since is still to go,
+    even above the current turn. This is the same with or without hidden enemies, and players may see the
+    view change.
   - It keeps later edits to numbers, names, hidden, defeated, and who is in the fight. Anyone added, or
-    whose number changed, since then is placed by number.
+    whose number changed, since then is placed by number. That does not change who has gone, with one
+    exception: someone who counted as gone only because they were added above the current turn, and has
+    since been corrected to below it, is still to go. So Back can give a turn, but never take one away.
   - **It undoes the click that ended the turn.** If that was marking the combatant defeated or removing
     it, that is undone too, so Back fixes a misclick.
   - It passes over turns whose combatant has since been defeated or removed in some other way.
@@ -148,7 +152,8 @@ clue they may get.**
   until the view moves on. It looks the same whether a hidden enemy is acting or the connection is slow.
   Deferring works the same way with "Deferring…", and players see the deferral only when their view
   moves on.
-- **Back** restores the shown turn of the turn it returns to.
+- **Back** restores the shown turn of the turn it returns to. If that shown combatant has since been hidden,
+  removed or defeated, the view stays on the turn it shows now.
 - **While a hidden combatant acts, the shown turn is frozen.** If the combatant being shown is defeated,
   removed or hidden, players see that only when their view moves on, like a deferral. Without the hidden
   enemy the view would have moved on at once, so showing it would be a clue. Other visible changes, such

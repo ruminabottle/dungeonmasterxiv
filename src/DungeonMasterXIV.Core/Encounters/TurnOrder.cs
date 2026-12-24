@@ -62,10 +62,31 @@ internal sealed class TurnOrder
     }
 
     /// <summary>Makes the real order treat those just changed as players expect from the shown turn.</summary>
-    public void Follow(ShownChange change, int round)
+    public void Follow(ShownChange change)
     {
         var seen = change.Shown.Combatants;
-        foreach (var id in seen.Select(combatant => combatant.Id).Reverse().Where(change.Placed.Contains))
+        PlaceAsSeen(seen, change.Placed);
+
+        foreach (var was in seen.Where(was => change.Judged.Contains(was.Id) && IsInSight(was.Id)))
+        {
+            Replace(Find(was.Id)! with { HasGone = was.HasGone, JustAdded = was.JustAdded });
+        }
+    }
+
+    /// <summary>Puts those in sight in the order players see, if they stand in another.</summary>
+    public void KeepOrderOf(ShownTurn shown)
+    {
+        var seen = shown.Combatants.Where(now => !now.Deferring).Select(now => now.Id).ToList();
+        var really = _all.Where(now => IsInSight(now.Id)).Select(now => now.Id).ToList();
+        if (!really.Intersect(seen).SequenceEqual(seen.Intersect(really)))
+        {
+            PlaceAsSeen(shown.Combatants, seen);
+        }
+    }
+
+    private void PlaceAsSeen(IReadOnlyList<Combatant> seen, IReadOnlyList<Guid> toPlace)
+    {
+        foreach (var id in seen.Select(combatant => combatant.Id).Reverse().Where(toPlace.Contains))
         {
             if (!IsInSight(id))
             {
@@ -76,13 +97,6 @@ internal sealed class TurnOrder
             _all.Remove(placed);
             var next = seen.SkipWhile(other => other.Id != id).Skip(1).FirstOrDefault(other => IsInSight(other.Id));
             PlaceBefore(next is null ? EndOfOrder : IndexOf(next.Id), placed);
-        }
-
-        // When Back leaves a later turn on players' screens, the round it returns to is over for them.
-        var isOver = round < change.Shown.OrderRound;
-        foreach (var was in seen.Where(was => change.Judged.Contains(was.Id) && IsInSight(was.Id)))
-        {
-            Replace(Find(was.Id)! with { HasGone = isOver || was.HasGone, JustAdded = was.JustAdded });
         }
     }
 
@@ -198,26 +212,21 @@ internal sealed class TurnOrder
         }
     }
 
-    /// <summary>Puts back an earlier turn's order and deferrals, keeping every edit made since.</summary>
-    public void Restore(PastTurn past, Combatant acting)
+    /// <summary>Puts back an earlier turn's order, deferrals and who had gone, keeping every edit made since.</summary>
+    /// <returns>Those placed by number again: added since, or with a number changed since.</returns>
+    public IReadOnlyCollection<Guid> Restore(PastTurn past, Combatant acting)
     {
         var now = _all.ToDictionary(combatant => combatant.Id);
         now[acting.Id] = acting;
 
         _all.Clear();
         List<Combatant> moved = [];
-        HashSet<Guid> numberedBefore = [];
 
         foreach (var was in past.Combatants)
         {
             if (!now.Remove(was.Id, out var current))
             {
                 continue;
-            }
-
-            if (was.HadNumber)
-            {
-                numberedBefore.Add(was.Id);
             }
 
             var restored = current with
@@ -240,11 +249,12 @@ internal sealed class TurnOrder
         moved.ForEach(Place);
         foreach (var combatant in moved.Where(combatant => combatant.Hidden || !acting.Hidden))
         {
-            CountIfAddedAbove(combatant.Id, acting.Id, firstNumber: !numberedBefore.Contains(combatant.Id));
+            CountIfAddedAbove(combatant.Id, acting.Id, firstNumber: false);
         }
 
         _comingIn.Clear();
         _comingIn.AddRange(past.ComingIn.Where(id => Find(id) is not null));
+        return [.. moved.Select(combatant => combatant.Id)];
     }
 
     /// <summary>Whether someone placed by number goes before this other combatant.</summary>

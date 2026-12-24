@@ -204,17 +204,22 @@ public sealed class Fight
 
         var shown = ShownOnReturnTo(past);
         var hiddenActed = HiddenActs;
-        _order.Restore(past, acting);
+        var moved = _order.Restore(past, acting);
         ActingId = past.ActingId;
         TurnId = past.TurnId;
         Round = past.Round;
 
-        // Players' screens stay as they are, so the order and who has gone do too.
+        // The order on players' screens stays as it is while their turn does.
         if (shown is not null && shown == Shown && (HiddenActs || (hiddenActed && shown.TurnId == TurnId)))
         {
-            var change = shown.ChangedSince(past.Combatants, _order.All, Round);
+            _order.KeepOrderOf(shown);
+        }
+
+        if (shown is not null && HiddenActs)
+        {
+            var change = shown.ReturnTo(_order.All, Round, moved);
             shown = change.Shown;
-            _order.Follow(change, Round);
+            _order.Follow(change);
         }
 
         Shown = shown;
@@ -445,7 +450,7 @@ public sealed class Fight
         {
             var change = shown.Refresh(_order.All, Round, HiddenActs, revealed);
             Shown = change.Shown;
-            _order.Follow(change, Round);
+            _order.Follow(change);
         }
     }
 }

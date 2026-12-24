@@ -46,6 +46,15 @@ public sealed class AHiddenEnemyShowsPlayersOnlyAPauseTests
         }
 
         Assert.Equal(["Mara", "Goblin", "Eli", "Wolf"], acted);
+
+        // Back undoes the round the Assassin opened, so whoever was added since still has a turn in this one.
+        table.Do(fight => fight.Next());
+        table.Do(fight => fight.AddMonsters("Bat", count: 1, bonus: 0, hidden: false));
+        Assert.Equal(("Wolf", "Goblin"), (table.Acting, table.Next));
+        table.Do(fight => fight.Back());
+        Assert.Equal(("Wolf", "Bat"), (table.Acting, table.Next));
+        table.Do(fight => fight.Next());
+        Assert.Equal("Bat", table.Acting);
         Assert.DoesNotContain(table.Views, view => view.Contains("Assassin", StringComparison.Ordinal));
     }
 
