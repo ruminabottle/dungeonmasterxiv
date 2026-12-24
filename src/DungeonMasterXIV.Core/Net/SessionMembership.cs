@@ -38,6 +38,8 @@ public sealed class SessionMembership
 
     public string? ShareRoll(SharedRoll roll, MessageAudience? audience = null) => _message.ShareRoll(roll, audience);
 
+    internal bool RequestFight(FightRequest request) => _message.Request(request);
+
     public SessionClosing? Closing => _closing.Notice;
 
     public int Undelivered { get; internal set; }

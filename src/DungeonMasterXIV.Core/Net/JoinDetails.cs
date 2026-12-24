@@ -15,6 +15,8 @@ public sealed record JoinDetails
     public long? LastSequence { get; init; }
 
     public bool? Audiences { get; init; }
+
+    public bool? Fights { get; init; }
 }
 
 /// <summary>Seals join details for one message type and opens them again, refusing anything that does not authenticate.</summary>
