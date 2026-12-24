@@ -104,8 +104,10 @@ encrypted.**
 
 - The joining client sends a hello carrying a fresh public key, and the host answers with its own
   (product-overview D-11). Both derive the session key before anything identifying is sent.
-- The join request, carrying the display name and any stored participant ID (R-1.5b), is sealed
-  under that key. **The relay never sees a name or a participant ID.**
+- The join request, carrying the display name and any relink claim (R-1.5), is sealed under that key.
+  **The relay never sees a name or a participant ID.**
+- **The host key the request was sealed to is the host for the whole membership.** An acceptance from
+  any other host key, on joining or on resuming, ends the attempt.
 - The key exchange is not session traffic. An unadmitted client still receives none (R-1.3b).
 - **Nothing is compared, and nothing claims to have been.** No fingerprint is shown and the prompt has
   no confirmation control. With no comparison, a relay that actively substitutes keys could read a
@@ -159,6 +161,8 @@ when it ends.** "It didn't work" is not an answer a person can act on.
   not drift apart. A player told the request lapsed while the DM still has a live prompt is worse than
   either timeout alone.
 - **Lapsing is not denial** and is never reported as it. A busy DM refused nothing.
+- **Ending the session lapses every request still waiting**, so nobody waits on a DM who has gone. A
+  waiting client that hears nothing lapses by itself ten seconds after the window, never before it.
 - Re-requesting after a lapse is always available, and **the player reuses the session code they
   already have.** A lapse costs them nothing but the wait.
 
@@ -513,6 +517,20 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
 - **The DM approves every relink, every session, unless they have turned on "Let them straight in"
   for that campaign (R-1.5f).** Relink is never inferred from a character name.
 - Until relink is approved or automatically admitted, that client is not in the session.
+- **The claim is a proof, never the ID itself.** Codes are not secret and are reused, so whoever hosts
+  a code may not be the player's DM. The joiner sends values computed from a stored ID, the session
+  code, its own public key and the host's. Only a host that already holds the ID can recognise it, and
+  a proof made for one host is useless with another.
+- **The joiner proves its stored IDs whatever code they were stored under**, so a campaign whose code
+  changed (R-1.2a) still recognises its players. The ID stored under this code goes first, then the most
+  recently used, at most eight; each admission counts as use. The host takes the first it knows, so a
+  player with two entries in one campaign is offered the one that fits this code, or else the last used.
+- **Every join request carries eight claim values**, filled up with random ones, so a host cannot tell how
+  many IDs the player has stored.
+- **What a host can learn.** A host that holds none of the player's IDs learns nothing. A host checks only
+  the campaign it is running. A modified one could also check the IDs of its other campaigns, or ones
+  another DM gave it, and so tell that the same player is in both.
+- An older plugin sends the ID itself, and the host still accepts it.
 - A build that has never delivered relink, and offers no control claiming it, claims nothing by
   shipping without it (product-overview D-18). That does not make the criteria below met.
 
@@ -523,6 +541,9 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
   the DM's approval path** (or R-1.5f's automatic admission), and each of the four fails separately. A build that sends a claim nobody
   reads fails as surely as one that sends nothing, with nothing null, nothing thrown and no existing
   test red.
+- **A-1.9a-1** A host that does not hold a joiner's participant ID cannot learn it from the join
+  request, or use the request to be admitted as that player elsewhere. Assessed over the opened
+  request, not over what the relay sees.
 
 ### R-1.5a Resuming is not relinking: the key says who, the window says how long
 
@@ -605,18 +626,21 @@ Two questions, two mechanisms (product-overview D-17):
 
 ### R-1.5b The joiner's stored UUID: unbounded, and the player's to delete
 
-- **The joining client stores its participant UUID, under the session code it was admitted on**
+- **The joining client stores its participant UUID, under the session code it was last admitted on**
   (product-overview D-8). This is what makes a later relink possible.
 - **Retention is unbounded: no expiry, no timer.** The rule guards against linkage across campaigns,
   not duration within one; a clock protects nothing and breaks relink for a campaign that meets
   monthly. A number appearing in this requirement means something has gone wrong.
 - **The unit is the stored entry, not the campaign.** The joiner cannot know a campaign's identity,
   and telling it one would hand it an identifier linking the player across codes (product-overview
-  D-8, A-1.11). A campaign whose code changed at resume (R-1.2a) therefore leaves one entry per code,
-  and the player sees and deletes each on its own.
+  D-8, A-1.11). **Each UUID has one entry**: when a campaign's code changed at resume (R-1.2a), its entry
+  moves to the new code.
 - **The player may delete their own participant UUID, per stored entry, without the DM's involvement
   and without the DM being told.** The DM can delete a campaign outright (R-1.6); the subject of an
   identifier needs the same control over their own copy.
+- **Deleting an entry removes the UUID everywhere it is stored**, also under another code, and it is not
+  stored again by a join request already made or a session in progress. A player the DM once admitted as new has a second
+  UUID in that campaign, which the client cannot know; the confirmation says to delete that entry too.
 - **No notification to the DM.** One would manufacture a signal linking a deletion to a player. The DM
   learns when relink is not offered.
 - **Deleting ends the possibility of relink, and the player is told so before the deletion**: they
@@ -626,8 +650,7 @@ Two questions, two mechanisms (product-overview D-17):
   the session code it was stored under and when. You cannot meaningfully delete what you cannot see.
 - **Deleting lives in settings, under "User storage", and nowhere else.** The session panel, the join
   flow and the roster never offer it. It is kept separate from the DM's campaign storage (R-1.6).
-- **Relink is offered only under the code it was stored under.** A returning player whose DM's code
-  changed has no matching entry and is not offered relink; the DM recognises them instead (R-1.5e).
+- **Relink does not depend on the code** (R-1.5). A player whose DM's code changed is still offered it.
 
 **Acceptance criteria**
 - **A-1.9b** A player can list what their client stores, one row per stored entry showing its
@@ -656,11 +679,12 @@ separately:
 
 Constraints on the conveyance:
 
-- **Only to the joiner it belongs to.** The UUID is the relink claim; a participant holding another's
-  could present it and the DM would see a plausible returning player (product-overview D-13, R-1.3f).
+- **Only to the joiner it belongs to.** The relink claim is made from the UUID; a participant holding
+  another's could claim it and the DM would see a plausible returning player (product-overview D-13, R-1.3f).
 - **After admission, never before** (R-1.3b).
 - **It is a credential when the DM lets returning players in (R-1.5f).** It is random (no less than
-  122 bits), only ever sent encrypted (R-1.3m), and only ever told to its owner. Anyone who copies a
+  122 bits), only ever sent encrypted (R-1.3m), and only ever told to its owner. A joiner proves it holds the
+  UUID and does not send it (R-1.5). Anyone who copies a
   player's stored copy can get in as that player while the setting is on; turning the setting off
   ends that. Resumption's proof of possession (R-1.5a) governs a different path.
 - The carrier is an engineering choice, and additive (product-overview D-14).
@@ -790,8 +814,8 @@ recognises them instead, at the admission prompt.**
 - **Each campaign has a "Returning players" setting: "Ask me each time" (the default) or "Let them
   straight in".** It is reachable from the host's session window for the current campaign and can be
   changed mid-session. Its exact place is an engineering choice.
-- **A returning joiner** is one whose encrypted request (R-1.3m) carries a participant ID the
-  campaign store holds for this campaign, for an entry not already seated this session.
+- **A returning joiner** is one whose encrypted request (R-1.3m) proves it holds a participant ID
+  the campaign store has for this campaign, for an entry not already seated this session.
 - **Ask me each time:** the prompt names the stored entry the joiner claims. The DM admits them as
   that entry, as a new player, or as another entry (R-1.5e), or denies them.
 - **Let them straight in:** a returning joiner is admitted as their entry with no prompt, and the DM

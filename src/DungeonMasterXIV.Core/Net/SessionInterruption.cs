@@ -75,12 +75,6 @@ internal sealed class SessionInterruption
         Grace.HostReturned();
     }
 
-    public void HostReconnectedWithNewCode()
-    {
-        Grace.HostReturned();
-        _host.CodeSuperseded(SessionCodeGenerator.Next());
-    }
-
     public bool Reconnecting => Grace.IsRunning || Seat.IsRunning;
 
     public void Fail(SessionFailure failure)

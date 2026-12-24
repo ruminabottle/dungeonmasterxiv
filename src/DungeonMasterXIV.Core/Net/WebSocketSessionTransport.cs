@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.IO;
@@ -12,9 +13,12 @@ namespace DungeonMasterXIV.Net;
 public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
 {
     private readonly ISessionTransportLog _log;
-    private ClientWebSocket? _socket;
+    private volatile ClientWebSocket? _socket;
     private CancellationTokenSource? _lifetime;
     private bool _connecting;
+    private Task _running = Task.CompletedTask;
+    private Task _lingering = Task.CompletedTask;
+    private readonly CancellationTokenSource _shutdown = new();
 
     private volatile ClientWebSocket? _connected;
 
@@ -34,7 +38,7 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
         ArgumentNullException.ThrowIfNull(relay);
         Disconnect();
 
-        var lifetime = new CancellationTokenSource();
+        var lifetime = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         var socket = new ClientWebSocket();
         _lifetime = lifetime;
         _socket = socket;
@@ -47,29 +51,47 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
 
         _log.Information("Connecting to the configured session relay.");
 
-        _ = ConnectAsync(socket, ProtocolVersion.AppendTo(relay), lifetime.Token);
+        _running = ConnectAsync(socket, ProtocolVersion.AppendTo(relay), lifetime.Token);
     }
 
     public void Disconnect()
     {
         _connecting = false;
-        if (_lifetime is not null)
-        {
-            _lifetime.Cancel();
-            _lifetime.Dispose();
-            _lifetime = null;
-        }
+        var lifetime = _lifetime;
+        _lifetime = null;
 
-        if (_socket is null)
+        if (_socket is not { } socket)
         {
+            lifetime?.Dispose();
             return;
         }
 
-        var socket = _socket;
         _socket = null;
         _connected = null;
 
-        CloseThenDispose(socket);
+        if (lifetime is not null
+            && (socket.State == WebSocketState.CloseReceived
+                || (socket.State == WebSocketState.Open && SendClose(socket))))
+        {
+            // Left open until both sides have closed: cut off sooner, the relay takes it for a dropped host and holds the code.
+            lifetime.CancelAfter(TransportShutdown.LingerTimeout);
+            _lingering = Task.WhenAll(
+                _lingering,
+                _running.ContinueWith(
+                    _ =>
+                    {
+                        socket.Dispose();
+                        lifetime.Dispose();
+                    },
+                    TaskScheduler.Default));
+        }
+        else
+        {
+            socket.Dispose();
+            lifetime?.Cancel();
+            lifetime?.Dispose();
+        }
+
         _log.Information("Session relay connection closed.");
     }
 
@@ -84,25 +106,28 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
         _ = socket.SendAsync(envelope, WebSocketMessageType.Binary, endOfMessage: true, _lifetime.Token);
     }
 
-    public void Dispose() => Disconnect();
-
-    private void CloseThenDispose(ClientWebSocket socket)
+    public void Dispose()
     {
-        if (socket.State is not (WebSocketState.Open or WebSocketState.CloseReceived))
-        {
-            socket.Dispose();
-            return;
-        }
+        var started = Stopwatch.GetTimestamp();
+        Disconnect();
+        var left = TransportShutdown.CloseTimeout - Stopwatch.GetElapsedTime(started);
+        Task.WaitAny([_lingering], left > TimeSpan.Zero ? left : TimeSpan.Zero);
+        _shutdown.Cancel();
+    }
 
-        var failure = TransportShutdown.CloseThenDispose(
+    /// <summary>Sends the close frame after everything already sent; false when that did not work in time.</summary>
+    private bool SendClose(ClientWebSocket socket)
+    {
+        var failure = TransportShutdown.Close(
             token => socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, token),
-            socket.Dispose,
             TransportShutdown.CloseTimeout);
 
         if (failure is not null)
         {
             _log.Warning(failure, "The session relay connection was disposed without a completed close handshake.");
         }
+
+        return failure is null;
     }
 
     private static SessionFailure ClassifyRefusal(ClientWebSocket socket)
@@ -128,6 +153,9 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
             await ReceiveLoopAsync(socket, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception) when (!ReferenceEquals(socket, _socket))
         {
         }
         catch (Exception exception) when (exception is WebSocketException
@@ -159,7 +187,7 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
     {
         var buffer = new byte[8192];
 
-        while (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
+        while (socket.State is WebSocketState.Open or WebSocketState.CloseSent && !token.IsCancellationRequested)
         {
             using var frame = new MemoryStream();
             ValueWebSocketReceiveResult result;
@@ -170,7 +198,13 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
 
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
-                    Failed?.Invoke(SessionFailure.ConnectionLost);
+                    if (ReferenceEquals(socket, _socket))
+                    {
+                        _connecting = false;
+                        Failed?.Invoke(SessionFailure.ConnectionLost);
+                    }
+
+                    await AnswerCloseAsync(socket, token).ConfigureAwait(false);
                     return;
                 }
 
@@ -178,7 +212,31 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
             }
             while (!result.EndOfMessage);
 
-            Received?.Invoke(frame.ToArray());
+            if (ReferenceEquals(socket, _socket))
+            {
+                Received?.Invoke(frame.ToArray());
+            }
+        }
+    }
+
+    /// <summary>Answers the relay's close, because it handles nothing more from the host until a player it closed has.</summary>
+    private static async Task AnswerCloseAsync(ClientWebSocket socket, CancellationToken token)
+    {
+        try
+        {
+            if (socket.State == WebSocketState.CloseReceived)
+            {
+                using var bounded = CancellationTokenSource.CreateLinkedTokenSource(token);
+                bounded.CancelAfter(TransportShutdown.LingerTimeout);
+                await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, bounded.Token).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is WebSocketException
+                                              or OperationCanceledException
+                                              or ObjectDisposedException
+                                              or InvalidOperationException)
+        {
+            // The drop is already reported, so a failed answer must not report it again.
         }
     }
 }

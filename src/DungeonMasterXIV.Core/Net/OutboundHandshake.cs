@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 
 namespace DungeonMasterXIV.Net;
@@ -19,7 +20,7 @@ internal sealed class OutboundHandshake
     private string? _helloSentFor;
     private string? _requestedJoinCode;
     private DisplayName _joinDisplayName;
-    private Guid? _claimedParticipantId;
+    private IReadOnlyList<Guid> _claimedParticipantIds = [];
     private bool _reclaimSentOnThisLink;
     private bool _resumeSentOnThisLink;
 
@@ -45,10 +46,10 @@ internal sealed class OutboundHandshake
 
     public bool RegistrationWasSent => _requestedCode is not null;
 
-    public void JoiningAs(DisplayName name, Guid? claimedParticipantId)
+    public void JoiningAs(DisplayName name, IReadOnlyList<Guid> claimedParticipantIds)
     {
         _joinDisplayName = name;
-        _claimedParticipantId = claimedParticipantId;
+        _claimedParticipantIds = claimedParticipantIds;
     }
 
     public void ForgetHostRegistration() => _requestedCode = null;
@@ -173,7 +174,7 @@ internal sealed class OutboundHandshake
         var details = new JoinDetails
         {
             DisplayName = _joinDisplayName.WasStated ? _joinDisplayName.Value : null,
-            ParticipantId = _claimedParticipantId?.ToString("D"),
+            Proofs = ParticipantProof.ListFor(_claimedParticipantIds, code, keys.PublicKey, hostPublicKey),
             Audiences = true,
             Fights = true,
         };

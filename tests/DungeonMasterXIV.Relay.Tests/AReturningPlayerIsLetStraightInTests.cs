@@ -12,7 +12,7 @@ public sealed class AReturningPlayerIsLetStraightInTests
         var known = Guid.NewGuid();
         var relay = new LoopbackRelay();
         var host = relay.Connect("host", new SessionCapabilities(
-            ResolveRelink: claimed => claimed == known.ToString("D")
+            ResolveRelink: claimed => claimed.FindIn([known]) is not null
                 ? new RelinkClaim(true, "Ysera", known)
                 : RelinkClaim.None,
             LetReturningPlayersIn: () => true));
@@ -23,7 +23,7 @@ public sealed class AReturningPlayerIsLetStraightInTests
         relay.RunUntil(() => host.Host.Phase == HostingPhase.Hosting);
 
         var code = host.Host.Code!.Value;
-        returning.RequestJoin(code, DisplayName.OrNone("Ysera"), known);
+        returning.RequestJoin(code, DisplayName.OrNone("Ysera"), [known]);
         newcomer.RequestJoin(code, DisplayName.OrNone("Tuka"), null);
         relay.RunUntil(() => returning.Join.Phase == JoinPhase.Admitted && host.Admissions.Pending.Count == 1);
 

@@ -8,7 +8,7 @@ public sealed record SessionCapabilities(
     Func<SessionKeyExchange>? NewKeys = null,
     Func<DisplayName>? HostDisplayName = null,
     Func<DisplayName, Guid?>? MintParticipant = null,
-    Func<string?, RelinkClaim>? ResolveRelink = null,
+    Func<ParticipantClaim, RelinkClaim>? ResolveRelink = null,
     Func<bool>? LetReturningPlayersIn = null,
     IDieRoller? Dice = null)
 {
@@ -18,7 +18,7 @@ public sealed record SessionCapabilities(
 
     public Func<DisplayName, Guid?> ParticipantSource => MintParticipant ?? (static _ => null);
 
-    public Func<string?, RelinkClaim> RelinkSource =>
+    public Func<ParticipantClaim, RelinkClaim> RelinkSource =>
         ResolveRelink ?? (static _ => RelinkClaim.None);
 
     public Func<DisplayName> HostNameSource => HostDisplayName ?? (static () => DisplayName.None);

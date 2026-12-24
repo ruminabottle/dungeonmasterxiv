@@ -19,7 +19,7 @@ public sealed class AJoinTravelsSealedTests
         host.StartHosting();
         relay.RunUntil(() => host.Host.Phase == HostingPhase.Hosting);
 
-        joiner.RequestJoin(host.Host.Code!.Value, DisplayName.OrNone("Ysera Moonfall"), claimed);
+        joiner.RequestJoin(host.Host.Code!.Value, DisplayName.OrNone("Ysera Moonfall"), [claimed]);
         relay.RunUntil(() => host.Admissions.Pending.Count == 1);
 
         var request = host.Admissions.Pending[0];

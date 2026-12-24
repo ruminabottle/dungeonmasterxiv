@@ -168,7 +168,7 @@ public sealed class AdmissionControl
         return (peer, details.LastSequence ?? 0);
     }
 
-    public JoinDetails? OpenJoinRequest(byte[] joinerPublicKey, WireEnvelope envelope)
+    public (JoinDetails Details, ParticipantClaim Claim)? OpenJoinRequest(byte[] joinerPublicKey, WireEnvelope envelope)
     {
         if (_hostCode() is not { } code || _hostKeys() is not { } hostKeys)
         {
@@ -194,9 +194,10 @@ public sealed class AdmissionControl
                 "A join request arrived that could not be opened with the key agreed for it, so it was "
                 + "discarded. A joiner on a different build and something altering the request on the "
                 + "way look the same from here.");
+            return null;
         }
 
-        return details;
+        return (details, new ParticipantClaim(details, code, joinerPublicKey, hostKeys.PublicKey));
     }
 
     public bool LetsInAutomatically(PendingAdmission request) =>
@@ -308,6 +309,17 @@ public sealed class AdmissionControl
     {
         JustLapsed = Desk.ExpireLapsed(now);
         AnnounceLapsed();
+    }
+
+    /// <summary>Tells everyone still waiting that their request lapsed, because the session is ending unanswered.</summary>
+    public void LapsePending()
+    {
+        if (_hostCode() is { } code)
+        {
+            _announcer.Lapsed(code, Desk.Pending);
+        }
+
+        Desk.Clear();
     }
 
     public void ForgetPending() => Desk.Clear();
