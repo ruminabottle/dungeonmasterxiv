@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using DungeonMasterXIV.Data;
 using DungeonMasterXIV.Net;
@@ -7,7 +8,7 @@ using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
 
-/// <summary>Shows a joiner the closing countdown and a Leave button, and offers the log to whoever left or ended the session.</summary>
+/// <summary>Shows a joiner the closing countdown and a Leave button, and offers the log to whoever left, ended or lost the session.</summary>
 internal sealed class SessionEndingView
 {
     private readonly SessionCoordinator _coordinator;
@@ -19,6 +20,8 @@ internal sealed class SessionEndingView
     private readonly DangerAction _leave = new();
 
     private SessionLogOffer? _offer;
+
+    private SessionFailure _endedBy;
 
     public SessionEndingView(SessionCoordinator coordinator, UiFonts fonts, KeepOrLose keepOrLose)
     {
@@ -44,7 +47,22 @@ internal sealed class SessionEndingView
     }
 
     /// <summary>Takes the log as it stands; call it before the session ends, because ending clears it.</summary>
-    public void OpenOffer() => _offer = _keepOrLose.Open();
+    public void OpenOffer()
+    {
+        _offer = _keepOrLose.Open();
+        _endedBy = SessionFailure.None;
+    }
+
+    /// <summary>Offers a player the lines they received, with why the session ended; no offer when they received none.</summary>
+    public void OpenOfferAfterTheSessionEnded()
+    {
+        var offer = _keepOrLose.Open();
+        if (offer.HasAnything)
+        {
+            _offer = offer;
+            _endedBy = _coordinator.Join.Failure;
+        }
+    }
 
     /// <summary>The closing countdown, shown wherever a person mid-conversation needs to see it.</summary>
     public void DrawClosingNotice()
@@ -61,7 +79,7 @@ internal sealed class SessionEndingView
     /// <summary>True while the offer is open; also lets it lapse, so it closes even when the stream does not draw it.</summary>
     public bool OfferIsOpen => _offer is { IsOpen: true } offer && !offer.ElapseTo(DateTimeOffset.UtcNow.UtcTicks);
 
-    /// <summary>Draws the offer while it is open; returns true when it drew one.</summary>
+    /// <summary>Draws the offer while it is open, below why the session was lost; returns true when it drew one.</summary>
     public bool DrawOffer()
     {
         if (_offer is not { IsOpen: true } offer)
@@ -69,12 +87,24 @@ internal sealed class SessionEndingView
             return false;
         }
 
-        var remaining = offer.RemainingAt(DateTimeOffset.UtcNow.UtcTicks);
-        if (offer.ElapseTo(DateTimeOffset.UtcNow.UtcTicks))
+        var now = DateTimeOffset.UtcNow.UtcTicks;
+        if (offer.ElapseTo(now))
         {
             return false;
         }
 
+        if (_endedBy != SessionFailure.None)
+        {
+            Banner.Draw(_fonts, BannerKind.Danger, SessionFailureMessage.For(_endedBy));
+        }
+
+        // Scrolled out of view in the stream does not count as shown.
+        if (ImGui.IsRectVisible(new Vector2(1f, ImGui.GetTextLineHeight())))
+        {
+            offer.Shown(now);
+        }
+
+        var remaining = offer.RemainingAt(now);
         using var card = Card.Begin(Palette.SurfaceRaised, Palette.Gold);
         ImGui.TextWrapped(
             offer.HasAnything

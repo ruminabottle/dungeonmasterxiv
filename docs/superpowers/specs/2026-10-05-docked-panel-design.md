@@ -55,8 +55,10 @@ A fourth issue is not a bug but scolds the user: pressing Send on an empty box s
   - with no session, no local rolls and no keep-or-lose offer: an empty state, "No session yet",
     "Rolls you make here are only seen by you.", and a button to the Session tab;
   - the reconnecting banner, above the stream, so a person mid-conversation sees it;
-  - the keep-or-lose offer, as a card at the end of the stream as now, after leaving or
-    ending a session.
+  - the keep-or-lose offer, as a card at the end of the stream as now, after a session is
+    left, ended or lost (rolls R-2.12). Why a session was lost shows as a banner directly above it.
+    The Session tab shows the same two in place of the Host and Join paths until the offer is answered
+    or lapses.
 - **Session tab,** top to bottom:
   - not in a session: the empty state with the Host and Join paths;
   - hosting: the code, the code-changed warning, At the table, Returning players under its own
