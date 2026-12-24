@@ -184,6 +184,10 @@ public sealed class Fight
     public bool TakeTurnNext(Guid id) =>
         Phase == FightPhase.Running && _order.AskToComeIn(id) && Commit();
 
+    /// <summary>The same for a player, who names the turn they were shown, so a request from an earlier deferral does nothing.</summary>
+    public bool TakeTurnNext(Guid id, Guid? shownTurn) =>
+        (shownTurn == Shown?.TurnId || _history.WasShownSinceTurnOf(id, shownTurn)) && TakeTurnNext(id);
+
     public bool JumpTo(Guid id)
     {
         if (Phase != FightPhase.Running || id == ActingId || _order.Find(id) is not { } combatant)

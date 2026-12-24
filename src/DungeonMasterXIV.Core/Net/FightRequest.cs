@@ -14,7 +14,7 @@ public enum FightRequestKind
     TakeTurnNext = 4,
 }
 
-/// <summary>A player's request about a combatant they own; EndTurn and Defer name the turn they mean.</summary>
+/// <summary>A player's request about a combatant they own; EndTurn and Defer name the turn they mean, TakeTurnNext the one shown.</summary>
 public sealed record FightRequest(
     FightRequestKind Kind,
     Guid CombatantId,
