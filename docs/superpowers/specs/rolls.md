@@ -388,6 +388,8 @@ player's is retention, not recording.
   (session-layer A-1.11a-note).
 - **The export is offered at session end, not buried in a menu.** A keep-or-lose choice presented after
   the thing is gone is not a choice.
+  - **Both sides get it:** the DM on ending the session, and a player on leaving. The DM's offer is taken
+    before the session ends and never delays the end for anyone.
   - What binds is that **the log survives until the choice resolves.** Blocking teardown is one way to
     arrange that and is not required.
   - **The product does not wait unboundedly for an answer** (session-layer R-1.3c): the log outlives

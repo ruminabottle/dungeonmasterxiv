@@ -7,7 +7,7 @@ using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
 
-/// <summary>Shows a joiner the closing countdown, a Leave button, and after leaving the offer to keep the log.</summary>
+/// <summary>Shows a joiner the closing countdown and a Leave button, and offers the log to whoever left or ended the session.</summary>
 internal sealed class SessionEndingView
 {
     private readonly SessionCoordinator _coordinator;
@@ -38,10 +38,13 @@ internal sealed class SessionEndingView
 
         if (_leave.Draw("Leave session", "Yes, leave"))
         {
-            _offer = _keepOrLose.Open();
+            OpenOffer();
             _coordinator.Membership.Leave();
         }
     }
+
+    /// <summary>Takes the log as it stands; call it before the session ends, because ending clears it.</summary>
+    public void OpenOffer() => _offer = _keepOrLose.Open();
 
     /// <summary>The closing countdown, shown wherever a person mid-conversation needs to see it.</summary>
     public void DrawClosingNotice()

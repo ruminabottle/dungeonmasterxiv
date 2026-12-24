@@ -442,13 +442,14 @@ link failure and the seat is held. Graceful exit is as much as can be achieved.
 
 **A session always has a campaign, and hosting never asks first.**
 
-- Hosting never blocks on a campaign choice and never refuses. Doing nothing means a new campaign.
+- Hosting never blocks on a campaign choice and never refuses. Doing nothing resumes the
+  campaign hosted most recently, or starts a new one when none is stored.
 - A campaign exists before any participant is created, with no path where it does not.
 - When earlier campaigns exist, resuming one is reachable from the host flow without navigating away.
   Otherwise a DM silently starts a new campaign and loses the roster.
-- An auto-created campaign is labelled with the date and then the local time it was created, rendered
-  in the DM's own culture, with no weekday and no "Session of" prefix. A campaign is not a session.
-  The DM can rename it. Labels need not be unique.
+- An auto-created campaign is labelled with the short local date it was created ("Dec 24 campaign"),
+  plus the year or time only when needed, rendered in the DM's own culture, with no weekday and no
+  "Session of" prefix. A campaign is not a session. The DM can rename it. Labels need not be unique.
 - Campaign identity is never keyed on the session code.
 - The host flow never offers continuity the build cannot deliver. Where resuming cannot restore
   participants, the picker says so where the choice is made.

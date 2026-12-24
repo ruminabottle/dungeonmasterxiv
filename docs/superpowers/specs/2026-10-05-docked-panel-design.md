@@ -55,7 +55,8 @@ A fourth issue is not a bug but scolds the user: pressing Send on an empty box s
   - with no session, no local rolls and no keep-or-lose offer: an empty state, "No session yet",
     "Rolls you make here are only seen by you.", and a button to the Session tab;
   - the reconnecting banner, above the stream, so a person mid-conversation sees it;
-  - the keep-or-lose offer, as a card at the end of the stream as now.
+  - the keep-or-lose offer, as a card at the end of the stream as now, after leaving or
+    ending a session.
 - **Session tab,** top to bottom:
   - not in a session: the empty state with the Host and Join paths;
   - hosting: the code, the code-changed warning, At the table, Returning players under its own
@@ -65,6 +66,7 @@ A fourth issue is not a bug but scolds the user: pressing Send on an empty box s
   - the failure and undelivered banners.
 - **Settings tab:** the four sections from spec §4. The wording is unchanged except:
   - "Others see you as: X", which is also true while hosting;
+  - the no-campaign notice says "others see you as your character name", to match;
   - "Reopen the panel where I left it";
   - "No saved sessions to rejoin." when nothing is stored;
   - the settings schema version is logged at load, not shown.
