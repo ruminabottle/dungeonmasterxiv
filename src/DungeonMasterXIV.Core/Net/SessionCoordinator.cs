@@ -203,9 +203,10 @@ public sealed class SessionCoordinator
 
     public void StopHosting(DateTimeOffset endedAt)
     {
+        // First, so that the fight is saved whatever happens to the connection.
+        Fight.Clear();
         _roster.PublishClosing(SessionClosing.DecidedByHost(endedAt));
         _hosting.Stop();
-        Fight.Clear();
     }
 
     public void RequestJoin(SessionCode code) => RequestJoin(code, DisplayName.None);

@@ -40,6 +40,9 @@ public sealed class HostFight
     /// <summary>Rises with every change to the fight, but not when the session ends and the fight is let go.</summary>
     public int Revision { get; private set; }
 
+    /// <summary>Raised just before the fight is let go because the session is over.</summary>
+    internal event Action? LettingGo;
+
     /// <summary>Starts setting up a fight with everyone at the table, unless there already is one.</summary>
     public bool New()
     {
@@ -190,6 +193,7 @@ public sealed class HostFight
     /// <summary>Lets the fight go because the session is over, without telling players that it ended.</summary>
     internal void Clear()
     {
+        LettingGo?.Invoke();
         Current = null;
         _lastBonuses.Clear();
         _broadcast.ForgetAll();

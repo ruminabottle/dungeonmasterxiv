@@ -25,6 +25,8 @@ internal sealed class SessionTab
 
     private readonly HostingCampaign _hosting;
 
+    private readonly FightSaver _fightSaver;
+
     private readonly HostCampaignPicker _campaignPicker;
 
     private readonly AdmissionPromptView _admissionPrompts;
@@ -44,6 +46,7 @@ internal sealed class SessionTab
         SessionCoordinator coordinator,
         UiFonts fonts,
         HostingCampaign hosting,
+        FightSaver fightSaver,
         JoinFlowView joinFlow,
         AudienceChoice audience,
         Action showChat)
@@ -51,6 +54,7 @@ internal sealed class SessionTab
         _coordinator = coordinator;
         _fonts = fonts;
         _hosting = hosting;
+        _fightSaver = fightSaver;
         _joinFlow = joinFlow;
         _audience = audience;
         _showChat = showChat;
@@ -130,8 +134,9 @@ internal sealed class SessionTab
         _campaignPicker.Draw();
         if (ActionRow.Primary("Start session"))
         {
-            _hosting.StartFor();
+            var campaign = _hosting.StartFor();
             _coordinator.StartHosting();
+            _fightSaver.HostingStarted(campaign);
         }
     }
 

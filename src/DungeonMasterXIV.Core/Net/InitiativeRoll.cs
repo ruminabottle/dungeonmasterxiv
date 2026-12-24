@@ -22,6 +22,9 @@ public static class InitiativeRoll
         return Of(dice.Roll(Sides), bonus);
     }
 
+    /// <summary>Whether a roll with some allowed bonus can come to this total.</summary>
+    internal static bool CanTotal(int total) => total is >= 1 - Fight.MaxBonus and <= Sides + Fight.MaxBonus;
+
     /// <summary>Reads a roll written exactly as <see cref="Make"/> writes it, rebuilt so that no text of the sender's is kept.</summary>
     internal static bool TryRead(SharedRoll? sent, out SharedRoll roll, out int bonus)
     {
