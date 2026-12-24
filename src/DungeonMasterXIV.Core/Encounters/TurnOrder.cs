@@ -184,10 +184,12 @@ internal sealed class TurnOrder
         var end = _comingIn.Contains(next.Id) ? 0 : next.Deferring ? EndOfOrder : IndexOf(next.Id);
         for (var i = 0; i < end; i++)
         {
-            _all[i] = IsPassed(_all[i]) ? _all[i] with { HasGone = true } : _all[i];
+            _all[i] = IsPassed(_all[i]) ? _all[i] with { HasGone = true, JustAdded = false } : _all[i];
         }
 
-        _comingIn.RemoveAll(id => IsPassed(Find(id)!));
+        // Requests behind the one now starting still have their moment to come.
+        var ahead = _comingIn.TakeWhile(id => id != next.Id).ToList();
+        _comingIn.RemoveAll(id => ahead.Contains(id) && IsPassed(Find(id)!));
 
         bool IsPassed(Combatant other) => other.Defeated && (other.Hidden || !next.Hidden);
     }
