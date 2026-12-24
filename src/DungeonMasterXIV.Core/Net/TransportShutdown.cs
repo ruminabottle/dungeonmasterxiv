@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Closes a connection within a time limit, always disposes it, and returns any failure.</summary>
+/// <summary>Sends a connection's close within a time limit and returns any failure; disposing it is left to the caller.</summary>
 public static class TransportShutdown
 {
     public static readonly TimeSpan CloseTimeout = TimeSpan.FromMilliseconds(250);
@@ -12,13 +12,9 @@ public static class TransportShutdown
     /// <summary>How long a closed connection may wait in the background for the relay to finish with it.</summary>
     public static readonly TimeSpan LingerTimeout = TimeSpan.FromSeconds(10);
 
-    public static Exception? CloseThenDispose(
-        Func<CancellationToken, Task> closeAsync,
-        Action dispose,
-        TimeSpan bound)
+    public static Exception? Close(Func<CancellationToken, Task> closeAsync, TimeSpan bound)
     {
         ArgumentNullException.ThrowIfNull(closeAsync);
-        ArgumentNullException.ThrowIfNull(dispose);
 
         try
         {
@@ -31,10 +27,6 @@ public static class TransportShutdown
         catch (Exception exception)
         {
             return exception is AggregateException { InnerException: { } inner } ? inner : exception;
-        }
-        finally
-        {
-            dispose();
         }
     }
 }
