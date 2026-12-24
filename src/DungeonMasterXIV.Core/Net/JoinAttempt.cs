@@ -10,6 +10,11 @@ public sealed class JoinAttempt
     /// <summary>The host's own window and a little longer, so its answer comes first when it is still there to give one.</summary>
     public static readonly TimeSpan DecisionTimeout = AdmissionDeadline.Window + TimeSpan.FromSeconds(10);
 
+    /// <summary>How far short of the host's window a lapse must fall to mean the session ended.</summary>
+    private static readonly TimeSpan EarlyBy = TimeSpan.FromSeconds(10);
+
+    private TimeSpan _waitedForDecision;
+
     public JoinPhase Phase { get; private set; } = JoinPhase.Idle;
 
     public SessionCode? Code { get; private set; }
@@ -95,10 +100,15 @@ public sealed class JoinAttempt
 
         Phase = JoinPhase.AwaitingDecision;
         Deadline = deadline;
+        _waitedForDecision = TimeSpan.Zero;
     }
+
+    /// <summary>True when the request lapsed before the DM's time was up, which happens only when they end the session.</summary>
+    public bool SessionEndedUnanswered { get; private set; }
 
     public void Lapsed()
     {
+        SessionEndedUnanswered = _waitedForDecision < AdmissionDeadline.Window - EarlyBy;
         Phase = JoinPhase.Lapsed;
         Failure = SessionFailure.None;
     }
@@ -154,7 +164,13 @@ public sealed class JoinAttempt
     /// <summary>Timed from the pending notice, not the deadline's clock time, so a wrong clock cannot end the wait early.</summary>
     public bool ExpireIfDecisionOverdue(TimeSpan elapsedSinceAsked)
     {
-        if (Phase != JoinPhase.AwaitingDecision || elapsedSinceAsked < DecisionTimeout)
+        if (Phase != JoinPhase.AwaitingDecision)
+        {
+            return false;
+        }
+
+        _waitedForDecision = elapsedSinceAsked;
+        if (elapsedSinceAsked < DecisionTimeout)
         {
             return false;
         }
