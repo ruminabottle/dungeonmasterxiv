@@ -305,6 +305,17 @@ public sealed class AdmissionControl
         AnnounceLapsed();
     }
 
+    /// <summary>Tells everyone still waiting that their request lapsed, because the session is ending unanswered.</summary>
+    public void LapsePending()
+    {
+        if (_hostCode() is { } code)
+        {
+            _announcer.Lapsed(code, Desk.Pending);
+        }
+
+        Desk.Clear();
+    }
+
     public void ForgetPending() => Desk.Clear();
 
     public void Clear()

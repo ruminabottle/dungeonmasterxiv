@@ -7,6 +7,9 @@ public sealed class JoinAttempt
 {
     public static readonly TimeSpan ContactTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>The host's own window and a little longer, so its answer comes first when it is still there to give one.</summary>
+    public static readonly TimeSpan DecisionTimeout = AdmissionDeadline.Window + TimeSpan.FromSeconds(10);
+
     public JoinPhase Phase { get; private set; } = JoinPhase.Idle;
 
     public SessionCode? Code { get; private set; }
@@ -145,6 +148,18 @@ public sealed class JoinAttempt
         }
 
         Fail(HostPublicKey is not null ? SessionFailure.HostDidNotTakeRequest : SessionFailure.RelayUnreachable);
+        return true;
+    }
+
+    /// <summary>Timed from the pending notice, not the deadline's clock time, so a wrong clock cannot end the wait early.</summary>
+    public bool ExpireIfDecisionOverdue(TimeSpan elapsedSinceAsked)
+    {
+        if (Phase != JoinPhase.AwaitingDecision || elapsedSinceAsked < DecisionTimeout)
+        {
+            return false;
+        }
+
+        Lapsed();
         return true;
     }
 }

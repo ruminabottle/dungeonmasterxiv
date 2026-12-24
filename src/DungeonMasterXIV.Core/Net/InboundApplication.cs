@@ -85,7 +85,7 @@ internal static class InboundApplication
                 {
                     if (attempt.Phase == JoinPhase.AwaitingDecision || attempt.Resuming)
                     {
-                        attempt.Fail(SessionFailure.HostGone);
+                        attempt.Fail(SessionFailure.DifferentHost);
                     }
 
                     return null;

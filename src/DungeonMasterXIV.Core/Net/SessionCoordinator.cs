@@ -193,6 +193,7 @@ public sealed class SessionCoordinator
     public void StopHosting(DateTimeOffset endedAt)
     {
         _roster.PublishClosing(SessionClosing.DecidedByHost(endedAt));
+        _admissions.LapsePending();
         _hosting.Stop();
     }
 
@@ -243,7 +244,7 @@ public sealed class SessionCoordinator
         var before = Join.Phase;
         TickSession(sinceLastTick, now);
         MembershipJustEnded = before == JoinPhase.Admitted && Join.Phase != JoinPhase.Admitted;
-        if (MembershipJustEnded || (before == JoinPhase.AwaitingDecision && Join.Phase == JoinPhase.Failed))
+        if (Join.Phase != before && !_parts.Liveness.JoinRequiresRelayConnection)
         {
             SynchroniseTransport();
         }

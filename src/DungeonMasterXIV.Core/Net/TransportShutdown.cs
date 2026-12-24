@@ -9,6 +9,9 @@ public static class TransportShutdown
 {
     public static readonly TimeSpan CloseTimeout = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>How long a closed connection may wait in the background for the relay to finish with it.</summary>
+    public static readonly TimeSpan LingerTimeout = TimeSpan.FromSeconds(10);
+
     public static Exception? CloseThenDispose(
         Func<CancellationToken, Task> closeAsync,
         Action dispose,

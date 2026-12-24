@@ -160,6 +160,8 @@ when it ends.** "It didn't work" is not an answer a person can act on.
   not drift apart. A player told the request lapsed while the DM still has a live prompt is worse than
   either timeout alone.
 - **Lapsing is not denial** and is never reported as it. A busy DM refused nothing.
+- **Ending the session lapses every request still waiting**, so nobody waits on a DM who has gone. A
+  waiting client that hears nothing lapses by itself ten seconds after the window, never before it.
 - Re-requesting after a lapse is always available, and **the player reuses the session code they
   already have.** A lapse costs them nothing but the wait.
 
