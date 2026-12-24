@@ -207,7 +207,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        // Once per admission, so an entry the player forgets during the session stays forgotten.
+        // Once per admission, so each one counts as one use.
         if (_rememberedAs == participantId)
         {
             return;

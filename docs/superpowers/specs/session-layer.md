@@ -516,8 +516,8 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
   a proof made for one host is useless with another.
 - **The joiner proves its stored IDs whatever code they were stored under**, so a campaign whose code
   changed (R-1.2a) still recognises its players. The ID stored under this code goes first, then the most
-  recently stored, at most eight. The host takes the first it knows, so a player with two entries in one
-  campaign is offered the one that fits this code, or else the newest.
+  recently used, at most eight; each admission counts as use. The host takes the first it knows, so a
+  player with two entries in one campaign is offered the one that fits this code, or else the last used.
 - **Every join request carries eight claim values**, filled up with random ones, so a host cannot tell how
   many IDs the player has stored.
 - **What a host can learn.** A host that holds none of the player's IDs learns nothing. A host checks only
@@ -632,7 +632,7 @@ Two questions, two mechanisms (product-overview D-17):
   and without the DM being told.** The DM can delete a campaign outright (R-1.6); the subject of an
   identifier needs the same control over their own copy.
 - **Deleting an entry removes the UUID everywhere it is stored**, also under another code, and it is not
-  stored again for the rest of a session in progress. A player the DM once admitted as new has a second
+  stored again by a join request already made or a session in progress. A player the DM once admitted as new has a second
   UUID in that campaign, which the client cannot know; the confirmation says to delete that entry too.
 - **No notification to the DM.** One would manufacture a signal linking a deletion to a player. The DM
   learns when relink is not offered.

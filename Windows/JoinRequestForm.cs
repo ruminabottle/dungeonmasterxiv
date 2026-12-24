@@ -61,7 +61,7 @@ internal sealed class JoinRequestForm
 
         if (ActionRow.Primary("Request to join") && JoinFlowCode.Accepts(_codeEntry, out var code))
         {
-            _coordinator.RequestJoin(code, willSend, _relink().IdsToProve(code));
+            _coordinator.RequestJoin(code, willSend, _relink().StartRequest(code));
         }
     }
 
