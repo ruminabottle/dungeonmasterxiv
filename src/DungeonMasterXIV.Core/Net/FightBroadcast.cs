@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using DungeonMasterXIV.Encounters;
 
 namespace DungeonMasterXIV.Net;
@@ -10,6 +11,11 @@ internal sealed class FightBroadcast(RosterBroadcast roster, SessionAudience aud
 
     public void Publish(Fight? fight)
     {
+        foreach (var departed in _sent.Keys.Where(code => !audience.IsAdmitted(code)).ToList())
+        {
+            Forget(departed);
+        }
+
         foreach (var peer in audience.Recipients)
         {
             if (!audience.SupportsFights(peer.PeerCode))
