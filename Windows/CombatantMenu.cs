@@ -92,6 +92,7 @@ internal sealed class CombatantMenu(HostFight host, UiFonts fonts, Action<Guid> 
         else if (ActionRow.Primary("Set") || entered)
         {
             host.SetNumber(combatant.Id, number);
+            Choices++;
             ImGui.CloseCurrentPopup();
         }
 

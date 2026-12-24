@@ -72,6 +72,11 @@ internal static class FightText
     public static NamedLine DmNext(IReadOnlyFight fight) =>
         Find(fight, fight.NextId) is { } next ? new NamedLine("Next: ", next.Name, string.Empty) : string.Empty;
 
+    /// <summary>Where Back goes. Someone it brings back into the fight may return under another name, so they are not named.</summary>
+    public static string BackTo(IReadOnlyFight fight) => Find(fight, fight.BackToId) is { } acting
+        ? $"Back to {acting.Name}'s turn"
+        : "Undo the removal and go back to that turn";
+
     /// <summary>Who has not rolled: the players first, then the DM's own once every player has.</summary>
     public static NamedLine WaitingFor(IReadOnlyList<Combatant> combatants)
     {

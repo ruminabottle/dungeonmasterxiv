@@ -44,6 +44,8 @@ internal sealed class FightHistory
 
     public bool Any(Func<PastTurn, bool> canReturnTo) => _turns.Any(canReturnTo);
 
+    public PastTurn? Latest(Func<PastTurn, bool> canReturnTo) => _turns.FindLast(turn => canReturnTo(turn));
+
     /// <summary>Takes the latest turn that can be returned to, dropping the later ones it passes over.</summary>
     public PastTurn? TakeLatest(Func<PastTurn, bool> canReturnTo)
     {

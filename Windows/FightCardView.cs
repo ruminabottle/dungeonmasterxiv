@@ -26,15 +26,18 @@ internal sealed class FightCardView
 
     private readonly PressGuard<(Guid Turn, int MenuChoices)> _nextGuard = new();
 
-    private readonly PressGuard<int> _backGuard = new();
+    private readonly PressGuard<(int TimesBack, int MenuChoices)> _backGuard = new();
 
-    private readonly PressGuard<(Guid? Turn, int Deferring)> _playerGuard = new();
+    private readonly PressGuard<(Guid? Turn, int Deferring, int ComeInChoices)> _playerGuard = new();
 
     private readonly PressGuard<Guid?> _rollGuard = new();
 
     private TimeSpan _now;
 
     private int _timesBack;
+
+    /// <summary>Rises each time the list of who comes in closes on a choice, uncovering the buttons under it.</summary>
+    private int _comeInChoices;
 
     private AskedOfFight? _asked;
 
@@ -54,8 +57,8 @@ internal sealed class FightCardView
     {
         _now = now;
         _nextGuard.Watch((fight?.TurnId ?? Guid.Empty, menuChoices), now);
-        _backGuard.Watch(_timesBack, now);
-        _playerGuard.Watch((view.TurnId, FightText.DeferringOf(view).Count), now);
+        _backGuard.Watch((_timesBack, menuChoices), now);
+        _playerGuard.Watch((view.TurnId, FightText.DeferringOf(view).Count, _comeInChoices), now);
         _rollGuard.Watch(FightText.ToRoll(view)?.Id, now);
 
         if (_asked is { } asked && !FightText.IsPending(asked, view))
@@ -98,8 +101,13 @@ internal sealed class FightCardView
             return;
         }
 
-        if (row.Button("‹ Back", unavailable: fight.CanGoBack ? null : "No earlier turn to go back to")
-            && _backGuard.Allows(_now))
+        var back = row.Button("‹ Back", unavailable: fight.CanGoBack ? null : "No earlier turn to go back to");
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip(FightText.BackTo(fight));
+        }
+
+        if (back && _backGuard.Allows(_now))
         {
             host.Back();
             _timesBack++;
@@ -215,6 +223,7 @@ internal sealed class FightCardView
         {
             if (ImGui.Selectable($"{combatant.Name}##{combatant.Id}"))
             {
+                _comeInChoices++;
                 Ask(view, FightRequestKind.TakeTurnNext, combatant.Id);
             }
         }

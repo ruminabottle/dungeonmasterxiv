@@ -65,6 +65,9 @@ public sealed class Fight : IReadOnlyFight
 
     public bool CanGoBack => _history.Any(CanReturnTo);
 
+    /// <summary>Whose turn Back returns to, who may have been removed since; null when it can go nowhere.</summary>
+    public Guid? BackToId => _history.Latest(CanReturnTo)?.ActingId;
+
     internal FightState State =>
         new(Phase, Round, Combatants, ActingId, TurnId, Shown, ComingIn, [.. _removedSeats]);
 

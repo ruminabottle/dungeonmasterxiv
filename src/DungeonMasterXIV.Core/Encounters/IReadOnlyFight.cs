@@ -23,4 +23,6 @@ public interface IReadOnlyFight
     IReadOnlyList<Guid> ComingIn { get; }
 
     bool CanGoBack { get; }
+
+    Guid? BackToId { get; }
 }
