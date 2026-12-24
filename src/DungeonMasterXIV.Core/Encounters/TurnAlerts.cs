@@ -108,7 +108,7 @@ public sealed class TurnAlerts
     private static FightViewRow? Find(FightView view, Guid? id) =>
         id is null ? null : view.Rows.FirstOrDefault(row => row.Id == id);
 
-    private static bool CanBeTold(FightViewRow? row) => row is { Yours: true, Defeated: false, Deferring: false };
+    private static bool CanBeTold(FightViewRow? row) => row is { Yours: true, Defeated: false };
 
     /// <summary>Which of the player's combatants is acting, or else next.</summary>
     private readonly record struct Standing(Guid Combatant, bool IsActing);
