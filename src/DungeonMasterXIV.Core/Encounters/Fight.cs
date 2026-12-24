@@ -167,10 +167,17 @@ public sealed class Fight
             return false;
         }
 
-        Remember(TurnEnd.Passed);
+        var ended = Ending(id, TurnEnd.Passed);
         var place = _order.IndexOf(id);
         _order.Defer(combatant);
         Advance(place);
+
+        // The last to act gets the turn straight back, and could otherwise fill the history alone.
+        if (ActingId != id)
+        {
+            _history.Add(ended);
+        }
+
         return Commit();
     }
 
@@ -359,9 +366,12 @@ public sealed class Fight
     {
         if (ActingId is { } acting)
         {
-            _history.Add(new PastTurn(Combatants, ComingIn, acting, TurnId, Round, Shown, endedBy));
+            _history.Add(Ending(acting, endedBy));
         }
     }
+
+    private PastTurn Ending(Guid acting, TurnEnd endedBy) =>
+        new(Combatants, ComingIn, acting, TurnId, Round, Shown, endedBy);
 
     /// <summary>Starts the next turn, at this place if it is someone who asked to come in.</summary>
     private void Advance(int place)
