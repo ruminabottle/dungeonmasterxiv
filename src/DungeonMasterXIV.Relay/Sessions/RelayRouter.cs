@@ -203,8 +203,16 @@ public sealed class RelayRouter(SessionRegistry registry)
             return RelayDecision.Drop(RelayOutcome.SenderNotAdmitted);
         }
 
+        if (!_registry.TryGetHost(code.Value, out var hostConnectionId))
+        {
+            return RelayDecision.Drop(RelayOutcome.SessionNotFound);
+        }
+
+        // Only the host's payloads go to members, so no member holds another's to send again.
         return RelayDecision.Forward(
             RelayOutcome.PayloadForwarded,
-            _registry.MembersExcept(code.Value, senderConnectionId));
+            string.Equals(hostConnectionId, senderConnectionId, StringComparison.Ordinal)
+                ? _registry.MembersExcept(code.Value, senderConnectionId)
+                : [hostConnectionId]);
     }
 }
