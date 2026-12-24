@@ -130,6 +130,8 @@ encrypted.**
   session is live, its cadence, and roughly how much is happening.
 - So **the relay routes a connection into a session's traffic only after the DM accepts.** Filtering
   at the client is the failure, and encryption does not substitute for not sending.
+- **A member's payload goes to the host and to nobody else.** No client needs another member's, and a
+  modified one could send copies back to the host or on to the others, who could not tell them from new.
 - After denial the connection is closed, not left open doing nothing.
 - A refused player who got silence could not tell refusal from a broken relay, a wrong code, or a DM
   who has not looked yet. That is the ambiguity R-1.8 forbids.
@@ -152,6 +154,7 @@ when it ends.** "It didn't work" is not an answer a person can act on.
 | Reaching the relay | short, seconds | The relay could not be reached, distinct from the next two (R-1.8) |
 | Looking up the session code | short, seconds | That code is not an active session. Not "denied", not "failed" |
 | Waiting for the DM to answer | the window R-1.3l sets | The request lapsed. The DM never answered and may be mid-encounter. You can ask again |
+| The DM ends the session before answering | at once | The session ended before the DM answered |
 | Host loss mid-session | the grace window R-1.4 sets | The session ended |
 | DM closes the session deliberately | the closing window R-1.3g sets | The session ended |
 
@@ -163,6 +166,8 @@ when it ends.** "It didn't work" is not an answer a person can act on.
 - **Lapsing is not denial** and is never reported as it. A busy DM refused nothing.
 - **Ending the session lapses every request still waiting**, so nobody waits on a DM who has gone. A
   waiting client that hears nothing lapses by itself ten seconds after the window, never before it.
+  On the wire it is an ordinary lapse. The client tells it apart by its timing: one that comes more than
+  ten seconds before the window is up means the session ended.
 - Re-requesting after a lapse is always available, and **the player reuses the session code they
   already have.** A lapse costs them nothing but the wait.
 
@@ -202,6 +207,8 @@ when it ends.** "It didn't work" is not an answer a person can act on.
   admits people they arranged to play with; a returning player is recognised by their stored
   participant ID (R-1.5f) or by the DM (R-1.5e), never by a name match.
 - **Two requesters may send the same display name.** The prompt stays unambiguous when they do.
+- **The prompt says when someone at the table already has the name** ("Someone called Mara is already
+  here."), unless the DM can let the requester back in as that returning player.
 - **Refused and absent never render the same.** "Did not give a name" invites suspicion; "the name was
   rejected" invites a question. A name a person gave and the rules refused is never reported as a name
   not given, to the DM or anyone.
@@ -495,7 +502,8 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
 - **Every client redials on its own** after its connection drops, with growing waits, for as long as
   its window runs (the grace window for the host, the seat window for a player), keeping its keys.
 - **The first ten seconds of any drop show nothing**: the client's own link, or a player hearing the
-  host is away. After that, one line says who is reconnecting and how long is left. On return the line
+  host is away. After that, one line says who is reconnecting and how long is left. When it is the host,
+  it adds that they may come back with a new code, as they do after a crash. On return the line
   disappears, with no "reconnected" notice, so flapping produces no stream of messages.
 - **Messages sent while the path is down wait on the sender's machine** and go out in order when it
   returns. After the silent window the message box is disabled until then. If the window runs out,
@@ -530,7 +538,8 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
 - **What a host can learn.** A host that holds none of the player's IDs learns nothing. A host checks only
   the campaign it is running. A modified one could also check the IDs of its other campaigns, or ones
   another DM gave it, and so tell that the same player is in both.
-- An older plugin sends the ID itself, and the host still accepts it.
+- An older plugin sends the ID itself, and the host still accepts it. The other way round does not work:
+  a host whose plugin is older than these proofs cannot recognise a newer player, who joins as new.
 - A build that has never delivered relink, and offers no control claiming it, claims nothing by
   shipping without it (product-overview D-18). That does not make the criteria below met.
 

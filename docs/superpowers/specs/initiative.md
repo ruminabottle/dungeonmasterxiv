@@ -54,9 +54,9 @@ and a correction request to the DM.
   (the DM's client is authoritative for it: product-overview D-3).
 - Creating an encounter is separate from **starting** it. A DM assembles the roster, gets initiative
   in, and then begins.
-- The DM ends an encounter. Ending is explicit and announced, never implicit. The DM is asked to
-  confirm, and then the tracker closes for everyone. Ending the session does not end the encounter
-  (R-3.11).
+- The DM ends an encounter. Ending is explicit, never implicit. The DM is asked to confirm, and then the
+  tracker closes for everyone, with no announcement. Ending the session does not end the encounter
+  (R-3.11), but players can then ask nothing more of it, so their buttons go.
 - One active encounter per session. Sequential encounters are fine; concurrent ones are not.
 - **Each encounter starts with no initiative values.** Nothing carries over from an earlier encounter
   in the session; everyone rolls again. A resumed encounter keeps its own order (session-layer
@@ -99,19 +99,21 @@ and a correction request to the DM.
   end its turn; taking it back removes both.
 - **A-3.12b** Create an encounter with players at the table: each has an entry and the DM has none. A
   player who joins during setup gets one. A player the DM removed during setup, who then rejoins, does
-  not.
+  not, if they are let back in as the same participant. Let in as a new player, they get one.
 - **A-3.12c** With a hidden "Goblin" present, the DM adds a visible "Goblin". Players see "Goblin", with
   no number. The hidden one is then revealed, and players see it as "Goblin 2".
 
 ### R-3.3 Rolling initiative
 
 - A participant rolls initiative for each combatant they own — `d20` plus their typed modifier — and
-  it lands in the roster. The modifier field keeps its value for the rest of the session.
+  it lands in the roster. The modifier field keeps its value until the player leaves the session. If they
+  rejoin, it starts at +0 again.
 - **Each combatant rolls once per encounter.** The DM can clear a number to allow another roll.
 - The DM can roll at once for every DM-controlled combatant without a number ("Roll monsters"), or for
   everyone without one ("Roll everyone left"). A player's own character uses the last bonus the host
   accepted from them this session, or +0. A monster always uses the bonus the DM typed, even when handed
-  to a player.
+  to a player. Once the encounter has started, each button shows only while someone it covers has no
+  number, and what it rolls follows the same rules as any number given then (R-3.4, R-3.5).
 - **A player's initiative roll also appears in Chat** as an ordinary public roll card labelled
   "Initiative", and in saved logs as an ordinary roll. The label never carries a combatant's name,
   because an export names nobody (product-overview D-20).
@@ -122,7 +124,8 @@ and a correction request to the DM.
 - The DM can set or edit any initiative value directly, including a participant's. Tables do this
   constantly, and refusing it would make the tool an obstacle.
 - An edited value is visibly marked as DM-set rather than rolled, so the table can see why a number is
-  not what the dice said.
+  not what the dice said. Setting the number a combatant already has changes nothing, so a rolled one
+  stays rolled.
 
 **Acceptance criteria**
 - **A-3.7** A player rolls initiative and their position updates on every client without the DM
@@ -279,9 +282,13 @@ the feature is that the players do not know the thing is there.
   turn and round — not an empty tracker (session-layer R-1.4, product-overview D-3). While a hidden
   combatant acts, the turn and round are the ones the other players are shown (R-3.9).
 - **No encounter is something the host states,** so a client never keeps showing one that has ended.
-- What a player pressed while their connection was down is sent once it is back, as chat is.
+- What a player pressed once their client knows the connection is down is sent when it is back, as chat
+  is. What they pressed just before, on a line that was already dead, is lost and never sent again. When
+  the client notices the break it stops saying "Ending your turn…" and the like, so the player can see
+  that they must press again.
 - **A player whose plugin is too old for encounters is still added.** They see no tracker, and the DM's
   row says their plugin needs updating. The DM rolls and ends turns for them.
+- A player whose DM's plugin is too old for encounters is told that it needs updating.
 - Hidden combatants are not sent to player clients on reconnect either. The obvious way to leak this
   is to send everything and filter in the UI; that is not permitted.
 
@@ -299,7 +306,8 @@ the feature is that the players do not know the thing is there.
   included.
 - Someone who defers leaves the order and is marked as deferring. The next turn starts.
 - **"Take my turn next" puts them in as soon as the current turn ends.** If several ask, they go in the
-  order the host received it. The DM can do this for anyone deferring who is not defeated.
+  order the host received it. The DM can do this for anyone deferring who is not defeated. A player is not
+  offered it for someone they are already shown as next.
 - **Someone who never comes back in goes at the end of the round,** in the order they deferred. The
   round does not go up until they have gone.
 - **They keep the new place in later rounds,** and keep their number.
@@ -415,6 +423,8 @@ The rest of the rules are in [the design](2026-12-24-initiative-design.md), unde
   stood, with its hidden, defeated and deferring combatants. Players are matched to their combatants by
   participant id as they return.
 - Earlier turns are not saved, so Back starts empty (R-3.5).
+- **The DM is asked to check whose turn it is** when a started encounter comes back, because the last couple
+  of seconds before a crash may be missing. The line goes at the first change.
 - **An encounter that cannot be read, or that a newer version saved, is set aside.** The campaign opens
   without it, and one line in the plugin's log says so. Its data stays in the campaign's file until the
   DM starts a new encounter.

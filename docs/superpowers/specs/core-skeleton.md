@@ -45,8 +45,8 @@ tabs themselves (`2026-10-05-docked-panel-design.md`).
 - **Window geometry is Dalamud's to persist, not ours.** Position and size are not stored in the
   plugin's own config. Two sources of truth that could disagree is a defect that would fail silently,
   so it is not created.
-- The panel ships with its rail and a **Settings** tab. Feature tabs, such as Chat, Session and
-  Initiative, add their rail button when they ship. The selected button is lit.
+- The rail has **Chat**, **Session**, **Initiative** and **Settings**. A later feature adds its rail button
+  when it ships. The selected button is lit.
 - The look and the components every window is built from are set in
   `2026-10-04-ui-foundation-design.md`.
 - No placeholder tab or rail button for a feature that does not exist yet. An empty feature tab

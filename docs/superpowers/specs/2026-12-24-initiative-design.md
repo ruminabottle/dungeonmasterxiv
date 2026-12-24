@@ -75,7 +75,9 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - **Roll monsters** rolls for every unrolled DM-owned combatant. **Roll everyone left** also covers
   players. A player's own character uses the last bonus the host accepted from them this session, or +0.
   A monster always uses the bonus the DM typed, even when handed to a player. **(call)**
-- The DM can set any number. It then shows "set by DM"; a rolled number does not.
+- Both buttons also show during the fight, each while someone it covers has no number.
+- The DM can set any number. It then shows "set by DM"; a rolled number does not, even if the DM sets it to
+  what it already is.
 - Players' initiative rolls appear in Chat as ordinary public roll cards labelled "Initiative", and in
   saved logs as ordinary rolls. The label never carries a combatant's name, because exports name
   nobody (product-overview D-20). Rolls the DM makes for players appear only in the tracker. **(call)**
@@ -277,7 +279,10 @@ DM, setting up                           Player, setting up
 
 - **The card never scrolls away.** Only the list scrolls.
 - **Player, someone else's turn:** "Goblin 1 is acting" and who is next. **While deferring:** the same,
-  with **Take my turn next** and "If you wait, you go at the end of the round".
+  with **Take my turn next** and "If you wait, you go at the end of the round", until they are shown as
+  next.
+- **Once the DM has ended the session,** players keep the fight on screen without its buttons while it
+  closes.
 - **Nobody shown as acting** happens only at the start: the card says "Round 1" and "Waiting for the
   first turn". **(call)**
 - **⋯ on each row, DM only:** change or clear the number, move up or down within a tie, jump to their
@@ -288,7 +293,7 @@ DM, setting up                           Player, setting up
   names are struck through, and deferring rows sit at the bottom with a dashed edge.
 - **It fits the panel's smallest size,** wrapping buttons to a second line if needed.
 - **With no fight:** the DM sees "No fight yet" and **New fight**. Players see "No fight right now".
-  With no session, everyone sees the same empty state as Chat.
+  With no session, everyone sees "No session yet" and "Host or join a session to run a fight."
 - `PanelTab.Initiative` is `3`. Saved tab numbers do not change.
 
 ## How it fits the code
@@ -305,7 +310,8 @@ DM, setting up                           Player, setting up
   one does nothing. The one limit: if the DM has pressed Back to that same turn since, a late duplicate
   ends it again. "Take my turn next" names the turn the player was shown, and counts if that turn was
   shown since they deferred. After a Back, one may be dropped or an old one may count.
-- **Requests wait out a dropped connection** as chat does (`MemberMessage`).
+- **Requests wait out a dropped connection** as chat does (`MemberMessage`). One sent just before the drop
+  is noticed is lost, so the card then stops saying it is on its way.
 - **The view goes out** on every change to it, to a player on admission and on resume, and to everyone
   when the host's own connection comes back, since views sent as it dropped may be lost. Otherwise the
   same view is never sent twice in a row.
