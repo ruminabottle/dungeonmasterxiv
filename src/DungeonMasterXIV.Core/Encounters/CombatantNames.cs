@@ -30,6 +30,12 @@ internal static class CombatantNames
         var kept = text.LengthInTextElements > room
             ? text.SubstringByTextElements(0, room).TrimEnd()
             : baseName;
+
+        while (!DisplayName.FitsInBytes(kept + suffix))
+        {
+            kept = kept[..^(char.IsLowSurrogate(kept[^1]) ? 2 : 1)].TrimEnd();
+        }
+
         return kept + suffix;
     }
 
