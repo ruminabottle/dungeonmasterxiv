@@ -8,6 +8,8 @@ namespace DungeonMasterXIV.Campaigns;
 /// <summary>Keeps campaign files in a directory, reading, writing and deleting only files it recognises.</summary>
 public sealed class CampaignFileArchive : ICampaignArchive
 {
+    private const string TemporarySuffix = ".tmp";
+
     private readonly DirectoryInfo _directory;
 
     public CampaignFileArchive(DirectoryInfo directory) => _directory = directory;
@@ -26,7 +28,10 @@ public sealed class CampaignFileArchive : ICampaignArchive
         }
 
         _directory.Create();
-        File.WriteAllText(Path.Combine(_directory.FullName, name), contents);
+        var path = Path.Combine(_directory.FullName, name);
+        var temporaryPath = path + TemporarySuffix;
+        WriteToDisk(temporaryPath, contents);
+        File.Move(temporaryPath, path, overwrite: true);
     }
 
     public string? ReadLegacy() => ReadIfPresent(CampaignFileName.LegacyFileName);
@@ -50,6 +55,11 @@ public sealed class CampaignFileArchive : ICampaignArchive
         }
 
         var path = Path.Combine(_directory.FullName, name);
+        if (CampaignFileName.IsCampaignFileName(name) && File.Exists(path + TemporarySuffix))
+        {
+            File.Delete(path + TemporarySuffix);
+        }
+
         if (!File.Exists(path))
         {
             return false;
@@ -63,6 +73,15 @@ public sealed class CampaignFileArchive : ICampaignArchive
         CampaignFileName.IsCampaignFileName(name)
         || PreservedCampaignFile.IsPreservedName(name)
         || string.Equals(name, CampaignFileName.LegacyFileName, StringComparison.Ordinal);
+
+    private static void WriteToDisk(string path, string contents)
+    {
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(stream);
+        writer.Write(contents);
+        writer.Flush();
+        stream.Flush(flushToDisk: true);
+    }
 
     private string? ReadIfPresent(string name)
     {
