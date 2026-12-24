@@ -81,7 +81,7 @@ public static class SessionContentCodec
         var rows = (fight.Rows ?? [])
             .Where(row => row is not null)
             .DistinctBy(row => row.Id)
-            .Take(Fight.MaxCombatants)
+            .Take(FightView.MaxRows)
             .Select(row => row with { Name = DisplayName.OrNone(row.Name).Value })
             .ToList();
 

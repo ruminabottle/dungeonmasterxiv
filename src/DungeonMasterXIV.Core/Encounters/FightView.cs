@@ -31,6 +31,9 @@ public sealed record FightView(
     Guid? NextId,
     IReadOnlyList<FightViewRow> Rows)
 {
+    /// <summary>A full fight, and one just removed that players are still shown as acting.</summary>
+    public const int MaxRows = Fight.MaxCombatants + 1;
+
     /// <summary>What players are told when there is no fight.</summary>
     public static FightView None { get; } = new(FightViewPhase.None, 0, null, null, null, []);
 

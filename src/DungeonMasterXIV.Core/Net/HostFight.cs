@@ -15,6 +15,7 @@ public sealed class HostFight
     private readonly FightBroadcast _broadcast;
     private readonly IDieRoller _dice;
     private readonly Func<bool> _hosting;
+    // By the seat whose character it was rolled for. Monsters keep the bonus the DM gave them.
     private readonly Dictionary<string, int> _lastBonuses = new(StringComparer.Ordinal);
 
     internal HostFight(
@@ -121,7 +122,7 @@ public sealed class HostFight
     /// <summary>Rolls for every combatant of the DM's that has no number.</summary>
     public bool RollMonsters() => Change(fight => RollFor(fight, combatant => combatant.OwnerSeat is null));
 
-    /// <summary>Rolls for everyone without a number, using the last bonus each player rolled with this session.</summary>
+    /// <summary>Rolls for everyone without a number, using the last bonus rolled this session for a player's own character.</summary>
     public bool RollEveryoneLeft() => Change(fight => RollFor(fight, _ => true));
 
     /// <summary>The member in this seat, connected or not, or null once they have left.</summary>
@@ -169,7 +170,7 @@ public sealed class HostFight
         switch (request.Kind)
         {
             case FightRequestKind.Roll:
-                Rolled(peer, combatant.Id, request.Roll, now);
+                Rolled(peer, combatant, request.Roll, now);
                 break;
 
             case FightRequestKind.EndTurn when request.TurnId is { } turn:
@@ -194,15 +195,20 @@ public sealed class HostFight
         _broadcast.ForgetAll();
     }
 
-    private void Rolled(AdmittedPeer peer, Guid id, SharedRoll? sent, DateTimeOffset now) =>
+    private void Rolled(AdmittedPeer peer, Combatant combatant, SharedRoll? sent, DateTimeOffset now) =>
         Change(fight =>
         {
-            if (!InitiativeRoll.TryRead(sent, out var roll, out var bonus) || !fight.RecordRoll(id, roll.Total))
+            if (!InitiativeRoll.TryRead(sent, out var roll, out var bonus)
+                || !fight.RecordRoll(combatant.Id, roll.Total))
             {
                 return false;
             }
 
-            _lastBonuses[SeatKey.For(peer)] = bonus;
+            if (combatant.CharacterOf is { } seat)
+            {
+                _lastBonuses[seat] = bonus;
+            }
+
             _stream.Announce(StreamEventKind.Roll, peer.PeerCode, roll.Summary(), now, roll);
             return true;
         });
@@ -212,7 +218,7 @@ public sealed class HostFight
         var rolled = false;
         foreach (var combatant in fight.Combatants.Where(c => c.Number is null && included(c)).ToList())
         {
-            var bonus = combatant.OwnerSeat is { } seat ? _lastBonuses.GetValueOrDefault(seat) : combatant.Bonus;
+            var bonus = combatant.CharacterOf is { } seat ? _lastBonuses.GetValueOrDefault(seat) : combatant.Bonus;
             rolled |= fight.RecordRoll(combatant.Id, InitiativeRoll.Make(_dice, bonus).Total);
         }
 
