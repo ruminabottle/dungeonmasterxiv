@@ -386,8 +386,6 @@ public sealed class SessionCoordinator
 
     public void HostReconnected() => _interruption.HostReconnected();
 
-    public void HostReconnectedWithNewCode() => _interruption.HostReconnectedWithNewCode();
-
     public void Detach() => _link.Detach();
 
     private void HeardFromTheHost(SessionContent content)

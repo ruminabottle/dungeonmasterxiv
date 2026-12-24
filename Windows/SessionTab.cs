@@ -15,10 +15,6 @@ namespace DungeonMasterXIV.Windows;
 /// <summary>The panel's Session tab: how to host or join, the code, who is at the table, and join requests.</summary>
 internal sealed class SessionTab
 {
-    private const string CodeChangedWarning =
-        "Your session code changed while you were disconnected, because it was taken by another "
-        + "session. Your players are still holding the old one - read them the new code below.";
-
     private const string UsualCodeTakenNotice =
         "Your usual code is in use, so this session has a new one. Your campaign is unaffected - share the new code.";
 
@@ -152,15 +148,6 @@ internal sealed class SessionTab
         {
             Banner.Draw(_fonts, BannerKind.Info, "Hosting: registering with the relay");
             return;
-        }
-
-        if (host.CodeChangedMidSession)
-        {
-            Banner.Draw(_fonts, BannerKind.Warning, CodeChangedWarning);
-            if (ActionRow.Secondary("I have told them"))
-            {
-                host.AcknowledgeCodeChange();
-            }
         }
 
         if (host.UsualCodeTaken && Banner.Draw(_fonts, BannerKind.Warning, UsualCodeTakenNotice, "I have told them"))

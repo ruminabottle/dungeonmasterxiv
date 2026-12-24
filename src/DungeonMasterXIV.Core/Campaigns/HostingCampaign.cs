@@ -89,6 +89,6 @@ public sealed class HostingCampaign
         }
 
         campaign.LetReturningPlayersIn = letIn;
-        _store.Save(campaign);
+        _store.TrySave(campaign);
     }
 }
