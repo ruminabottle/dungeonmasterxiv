@@ -31,6 +31,9 @@ public sealed record FightView(
     Guid? NextId,
     IReadOnlyList<FightViewRow> Rows)
 {
+    /// <summary>What players are told when there is no fight.</summary>
+    public static FightView None { get; } = new(FightViewPhase.None, 0, null, null, null, []);
+
     public bool Equals(FightView? other) =>
         other is not null
         && Phase == other.Phase

@@ -1,14 +1,16 @@
 using System;
+using DungeonMasterXIV.Rolls;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Optional hooks a session uses for new keys, the host's name, minting participants and relinks.</summary>
+/// <summary>Optional hooks a session uses for new keys, the host's name, minting participants, relinks and dice.</summary>
 public sealed record SessionCapabilities(
     Func<SessionKeyExchange>? NewKeys = null,
     Func<DisplayName>? HostDisplayName = null,
     Func<DisplayName, Guid?>? MintParticipant = null,
     Func<string?, RelinkClaim>? ResolveRelink = null,
-    Func<bool>? LetReturningPlayersIn = null)
+    Func<bool>? LetReturningPlayersIn = null,
+    IDieRoller? Dice = null)
 {
     public static SessionCapabilities Default { get; } = new();
 
@@ -22,4 +24,6 @@ public sealed record SessionCapabilities(
     public Func<DisplayName> HostNameSource => HostDisplayName ?? (static () => DisplayName.None);
 
     public Func<bool> ReturningPlayersSource => LetReturningPlayersIn ?? (static () => false);
+
+    public IDieRoller DiceSource => Dice ?? new SystemDieRoller();
 }

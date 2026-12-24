@@ -11,7 +11,7 @@ public static class PlayerFightView
     {
         if (fight is null)
         {
-            return new FightView(FightViewPhase.None, 0, null, null, null, []);
+            return FightView.None;
         }
 
         if (fight.Phase == FightPhase.Setup)
