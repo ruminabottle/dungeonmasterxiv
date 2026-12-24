@@ -387,25 +387,24 @@ public sealed class Fight
         return shown.TurnId != Shown?.TurnId
             && _order.Find(shown.Combatant.Id) is { Hidden: false } now
             && (!now.Defeated || shown.Combatant.Defeated)
-                ? shown with { Combatant = now with { Deferring = false } }
+                ? shown
                 : Shown;
     }
 
     /// <summary>Settles names and the shown turn after a change, and publishes the new list.</summary>
     private bool Commit(params Guid[] cameIntoSight)
     {
-        ShowActing();
+        UpdateShown();
         CombatantNames.Settle(_order, cameIntoSight, Shown);
-        ShowActing();
+        UpdateShown();
         Combatants = [.. _order.All];
         return true;
     }
 
-    private void ShowActing()
+    private void UpdateShown()
     {
-        if (_order.Find(ActingId) is { Hidden: false } acting)
-        {
-            Shown = new ShownTurn(TurnId, Round, acting);
-        }
+        Shown = _order.Find(ActingId) is { Hidden: false } acting
+            ? new ShownTurn(TurnId, Round, acting.Id, [.. _order.All.Where(combatant => !combatant.Hidden)])
+            : Shown?.Refresh(_order.All, Round);
     }
 }

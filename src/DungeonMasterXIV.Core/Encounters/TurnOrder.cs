@@ -38,6 +38,8 @@ internal sealed class TurnOrder
         _comingIn.Remove(id);
     }
 
+    public void Insert(int place, Combatant combatant) => _all.Insert(place, combatant);
+
     /// <summary>Puts a combatant just before the first one with a lower number.</summary>
     public void Place(Combatant combatant)
     {
@@ -184,7 +186,8 @@ internal sealed class TurnOrder
         _comingIn.AddRange(past.ComingIn.Where(id => Find(id) is not null));
     }
 
-    private static bool IsLower(Combatant other, Combatant than) => than.Number is { } number
+    /// <summary>Whether someone placed by number goes before this other combatant.</summary>
+    public static bool IsLower(Combatant other, Combatant than) => than.Number is { } number
         ? other.Number is not { } theirs || theirs < number
         : other.Number is null && other.AddedAs > than.AddedAs;
 }
