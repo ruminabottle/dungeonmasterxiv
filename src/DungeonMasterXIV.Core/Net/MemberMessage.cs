@@ -95,10 +95,10 @@ internal sealed class MemberMessage
         }
     }
 
-    /// <summary>Drops everything waiting; returns how many were messages or rolls, which the player is told about.</summary>
+    /// <summary>Drops everything waiting; returns how many there were, which the player is told.</summary>
     public int Abandon()
     {
-        var undelivered = _waiting.Count(content => content.FightRequest is null);
+        var undelivered = _waiting.Count;
         _waiting.Clear();
         return undelivered;
     }
