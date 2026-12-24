@@ -1,0 +1,284 @@
+# Initiative: one tracker the whole table can trust
+
+Date: 2026-12-24. Target release: v0.2.0. Builds [initiative.md](initiative.md), and amends it and rolls
+R-2.13 as listed under "Spec changes".
+
+Items marked **(call)** were settled by the designer, not the owner. Everything else was decided or
+approved by the owner.
+
+## Why
+
+Today the turn order lives outside the game: someone keeps it by hand, and it drifts from what really
+happened. The plugin listing already advertises initiative, and nothing implements it.
+
+**Success:** anyone at the table can glance at the panel and trust whose turn it is.
+
+## Goals
+
+- The DM sets up a fight, everyone rolls, and every client shows the same order, turn and round.
+- Players run their own turns: end, defer, come back in.
+- A player is told when they are next and when their turn starts, without watching the panel.
+- Hidden enemies stay hidden, on the wire as well as on screen.
+- A fight survives a reconnect, a DM crash, and the end of a session.
+
+## Non-goals for this release
+
+- HP, conditions, and turn timers.
+- A fight history. The tracker knows the present only.
+- **Limited** access (a "mystery" entry). A combatant is hidden or fully shown. It stays in the spec
+  for later.
+- Message ids and acknowledgement for chat lost on a silently dead connection. Separate work.
+- An interface for making someone an Assistant. None exists today.
+- Reading initiative bonuses from character sheets. See "Later: character sheets".
+
+## What would make this a failure
+
+- Two people looking at their panels and seeing different turns.
+- A player working out from the plugin that something hidden is there, by anything except a pause.
+- A player losing their turn to a double click, a dropped connection, or a forgotten deferral.
+
+## Approaches
+
+- **A. Send each player their whole view after every change. Picked.** The host works out what players
+  may see and sends the complete list, as `RosterBroadcast` does for the roster. The next update
+  corrects a lost one, and reconnecting needs nothing special. It cannot replay a fight.
+- **B. Send each change as an event** and rebuild the list on each client. It gives a history nearly
+  free, but one missed event leaves someone on the wrong turn, and hidden events leave gaps to cover.
+- **Ruled out: players updating each other.** The DM's client is authoritative (product-overview D-3).
+
+## The fight
+
+### Setting up
+
+- The DM presses **New fight**. Everyone at the table is added, except the DM. Players' panels show
+  "A fight is starting".
+- Someone who joins during setup is added too, unless the DM already removed them from this fight.
+  Someone who joins after the start is not; the DM adds them. **(call)**
+- The DM adds monsters by name, how many, bonus, and Hidden. **+ Add** also lists players at the table
+  who are not in the fight.
+- "Goblin × 2" becomes Goblin 1 and Goblin 2. One monster gets no number unless the name is taken.
+- **Numbers must not give a hidden monster away (call).** Visible monsters are numbered without gaps,
+  counting only visible ones. Hidden monsters take the numbers after them and are renumbered on the
+  DM's screen when that is needed. A revealed monster keeps its number if that leaves no gap, and
+  otherwise takes the next visible number.
+- **Limits (call):** 50 combatants, 20 per add, names up to 32 characters cleaned like a display name,
+  and a bonus from -99 to +99. A full view must fit well inside the relay's 64 KiB message.
+
+### Rolling
+
+- A roll is one d20 plus a bonus. The player types the bonus and presses **Roll**. The field keeps its
+  value for the rest of the session.
+- Each combatant rolls once per fight. The DM can clear a number to allow another roll. **(call)**
+- A player with several combatants is asked for each in turn.
+- **Roll monsters** rolls for every unrolled DM-owned combatant. **Roll everyone left** also covers
+  players, using the last bonus the host saw from that player this session, or +0. **(call)**
+- The DM can set any number. It then shows "set by DM"; a rolled number does not.
+- Players' initiative rolls appear in Chat as ordinary public roll cards labelled "Initiative", and in
+  saved logs as ordinary rolls. The label never carries a combatant's name, because exports name
+  nobody (product-overview D-20). Rolls the DM makes for players appear only in the tracker. **(call)**
+- Monster rolls appear only in the tracker. Players see a visible monster's number, never its bonus or
+  die.
+
+### Order
+
+- Highest first. Ties go by which number the host received first, and the DM can move someone within a
+  tie. Combatants without a number go last, in the order they were added.
+- **Starting fixes the order as a list, and from then on the list is the order.** Deferring moves
+  people in it without changing their number.
+- During the fight, a combatant who is added, or whose number changes, is placed just before the first
+  one with a lower number. One placed above the current turn first acts next round. Changing the
+  current combatant's number does not end their turn. **(call)**
+
+### Turns
+
+- **Next** starts the next turn, skipping defeated and deferring combatants. After the last, the round
+  goes up by one and the list starts again.
+- A player can end the turn of a combatant they own. The DM can end any turn.
+- **Jump** starts any combatant's turn now. The round and order stay as they are. Jumping to someone
+  deferring places them right after the interrupted turn. **(call)**
+- **Back** returns to the turn that was really taken before, and undoes any move, deferral or round
+  change made since. It keeps edits to numbers, names, hidden, defeated, and who is in the fight. Back
+  reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
+  **(call)**
+- Removing the current combatant, or marking it defeated, starts the next turn. **(call)**
+- If nobody can act, there is no current turn and the DM sees "Nobody left to act". **(call)**
+- **End fight** asks first, then closes the tracker for everyone. Ending the session does not end the
+  fight.
+
+### Deferring
+
+- A player can defer only on their own turn. The DM can defer any combatant on its turn, monsters
+  included.
+- They leave the order and are marked "deferring". The next turn starts.
+- **Take my turn next** puts them in as soon as the current turn ends. If several press it, they go in
+  the order the host received it. The DM can do this for anyone.
+- Someone who never comes back in goes at the end of the round, in the order they deferred. The round
+  does not go up until they have gone.
+- **They keep the new place in later rounds**, and keep their number.
+- Defer is always offered on your turn, even to the last player in the order. If nobody else is left
+  this round, their turn simply starts again. Greying it out would say who else is, or is not, still
+  to act. **(call)**
+
+## Hidden enemies
+
+**While a hidden combatant acts, players' screens stay on the last visible turn. A pause is the only
+clue they may get.**
+
+- One view is built for all players; only the "yours" marks differ. A hidden combatant is not in it.
+- The view holds the **shown turn**: the most recent turn whose combatant was visible when it began.
+  The round shown is that turn's round. If a hidden enemy goes first, players see "Round 1" with nobody
+  acting.
+- "Next" in the view is the next visible combatant, even if a hidden one acts in between.
+- **Nothing is sent when a hidden change leaves the players' view the same.** An identical update is
+  itself a clue.
+- Combatant ids and turn ids are random. A counter would show gaps. Totals such as "6 in the fight" are
+  on the DM's screen only.
+- **After a player ends their turn,** the card says "Ending your turn…" and the button stays usable
+  until the view moves on. It looks the same whether a hidden enemy is acting or the connection is slow.
+  Deferring works the same way with "Deferring…", and players see the deferral only when their view
+  moves on.
+- **Back** restores the shown turn of the turn it returns to.
+- **Reveal** puts the combatant in the view at its real place at once. If it is acting, its turn is
+  shown.
+- **Hiding** a visible combatant removes it from the view. If its turn was being shown, nobody is shown
+  as acting until the next visible turn. **(call)**
+- **Only DM-owned combatants can be hidden,** and handing one to a player reveals it. This keeps one
+  view for all players. **(call)**
+
+## Alerts
+
+- Two private lines in the player's own FFXIV chat log, each with the sound `<se.3>` plays:
+  - "You're next, after Mara."
+  - "It's your turn."
+- A third line, "A fight is starting. Roll initiative.", has no sound. **(call)**
+- With several combatants, the line names the one meant: "Wolf is next, after Mara." **(call)**
+- **The client works alerts out from the players' view,** so they cannot say more than the panel does.
+- Each is given at most once per shown turn, including after a reconnect. If a defeat, jump or deferral
+  makes someone next mid-turn, they are told then. Someone who is both acting and next hears only that
+  it is their turn. **(call)**
+- The DM gets none, and a defeated combatant raises none. **(call)**
+- One setting, on by default: "Tell me in game chat when a fight starts, when I'm next, and when it's my
+  turn".
+- **Nothing is sent to the game or to anyone.** This is a local line (product-overview D-1), printed
+  with a chat type the player can filter (rolls R-2.13). Names go in as plain text, never as game
+  formatting or macro codes. If the sound fails, the line still prints.
+
+## The Initiative tab
+
+A third tab on the rail, below Session, with a crossed-swords icon. It follows the approved mockups
+(spotlight layout), which are local files and not in the repository. In text:
+
+```
+DM, fight running                        Player, on their turn
+┌──────────────────────────────────┐     ┌──────────────────────────────────┐
+│ Round 2 · acting now             │     │ Round 2                          │
+│ GOBLIN 1                         │     │ YOUR TURN, ELI                   │
+│ [‹ Back] [Next turn ›] Next: Eli │     │ [Defer] [End my turn] Next: Mara │
+└──────────────────────────────────┘     └──────────────────────────────────┘
+   21  Mara                                 21  Mara
+   18  Assassin        hidden · Reveal      15  Goblin 1            set by DM
+ ▸ 15  Goblin 1        set by DM   ⋯      ▸ 14  Eli (you)
+   14  Eli                         ⋯         9  Goblin 2            defeated
+    9  Goblin 2        defeated    ⋯         –  Tuka                deferring
+    –  Tuka            deferring   ⋯
+ [+ Add]                  [End fight]
+
+DM, setting up                           Player, setting up
+┌──────────────────────────────────┐     ┌──────────────────────────────────┐
+│ Setting up                       │     │ A fight is starting              │
+│ WAITING FOR ELI                  │     │ ROLL INITIATIVE, ELI             │
+│ [Roll monsters]                  │     │ Your bonus                       │
+│ [Roll everyone left][Start fight]│     │ [+3]  [Roll d20+3]               │
+└──────────────────────────────────┘     └──────────────────────────────────┘
+ Add a monster: name, how many,
+ bonus, Hidden, [Add]
+```
+
+- **The card never scrolls away.** Only the list scrolls.
+- **Player, someone else's turn:** "Goblin 1 is acting" and who is next. **While deferring:** the same,
+  with **Take my turn next** and "If you wait, you go at the end of the round".
+- **Nobody shown as acting:** the card says "Round 1" and "Waiting for the first turn", or "Waiting for
+  the next turn" later in a fight. **(call)**
+- **⋯ on each row, DM only:** change or clear the number, move up or down within a tie, jump to their
+  turn, defer or bring back in, hide or reveal, mark defeated or undo it, hand to a player or take
+  back, remove.
+- **Start fight** works before everyone has rolled.
+- **Styling:** the current row has a `Gold` edge and ▸, hidden rows use the `Private*` colours, defeated
+  names are struck through, and deferring rows sit at the bottom with a dashed edge.
+- **It fits the panel's smallest size,** wrapping buttons to a second line if needed.
+- **With no fight:** the DM sees "No fight yet" and **New fight**. Players see "No fight right now".
+  With no session, everyone sees the same empty state as Chat.
+- `PanelTab.Initiative` is `3`. Saved tab numbers do not change.
+
+## How it fits the code
+
+- **The rules live in Core with no Dalamud or network types:** the fight, its operations, and the
+  function that builds the players' view. The host's client is the only one that runs the rules.
+- **`SessionContent` gains optional fields:** the view (host to player) and a request (player to host:
+  roll, end turn, defer, take turn next). The protocol version stays 2. `SessionContentCodec` rebuilds
+  content field by field, so new fields must be added and vetted there, and `MemberContentReceipts`
+  must refuse a view sent by a member.
+- **No fight is a stated view, not a missing field.** A missing field means "nothing changed".
+- **The host checks every request:** the sender owns the combatant, the phase allows it, and a roll is
+  exactly one d20 plus a bonus in range. End and Defer name the turn they mean, so a repeated or late one does nothing.
+- **Requests wait out a dropped connection** as chat does (`MemberMessage`).
+- **The view goes out** on every change to it, and to a player on admission and on resume.
+- **Owners are kept by `SeatKey`.** The view never carries it or a participant id: each combatant is
+  marked yours or not.
+- **Older plugins:** a joiner says it supports fights, as it does for `Audiences`. A player whose plugin
+  does not is still added, and the DM's row says "Eli's plugin needs updating for initiative". The DM
+  rolls and ends turns for them.
+- **Someone who leaves** stays in the fight, marked away on the DM's screen. The DM can act for them.
+- **Assistants:** if one ever exists before their rights are built, they get the players' view.
+  **(call)**
+
+### Saving
+
+- The fight is part of the `Campaign`, saved within a few seconds of a change, with bursts gathered into
+  one write, and once more on a clean end.
+- **Writes must become crash-safe first.** `CampaignFileArchive.WriteCampaign` overwrites the file in
+  place, so a crash mid-write can destroy the campaign. Write a temporary file and swap it in, so the
+  previous save survives (session-layer A-1.11f).
+- Hosting that campaign again brings the fight back as it stood, with players matched to their
+  combatants by participant id as they return.
+- A fight that cannot be read is dropped with a log line. The campaign still opens. **(call)**
+
+### Later: character sheets
+
+The owner expects bonuses to come from character sheets later. So the bonus reaches the roll through
+one small source, today "what the player typed", and nothing else assumes a person typed it.
+initiative.md and product-overview D-4 currently say the plugin never reads a sheet; the character
+sheet design has to settle that, not this one.
+
+## Spec changes
+
+Made in the same pull request as the code:
+
+- **initiative.md**
+  - R-3.4 and A-3.1: the order is set at the start; deferring moves people in it.
+  - R-3.5: add deferring, and Back as described here.
+  - R-3.6 and A-3.11a: a pause on the last visible turn is the one permitted clue. An update sent for a
+    hidden change is still a failure.
+  - A-3.4b (Limited): marked not built yet.
+  - Out of scope: turn alerts are built and can be switched off. Timers are still not built. Note that
+    bonuses may later come from character sheets.
+- **rolls.md R-2.13:** turn alerts are a separate default-on line with their own setting. The roll and
+  membership echo is still not built.
+
+## Checking it
+
+- **First, in game:** a throwaway build that prints one line and plays the sound. The plugin has never
+  written to game chat, and the alerts depend on it.
+- **Automated, following the repo's smoke-test policy, two small tests:**
+  1. A fight with a hidden enemy: over a full round, the views and the moments they are sent match the
+     same fight without it, ignoring random ids and time.
+  2. Defer, come back in, and finish the round: order, round and turn are right, and a repeated End does
+     nothing.
+- **In game, solo:** both phases at the smallest panel size, hide and reveal, Back, and a fight resumed
+  after the game is killed.
+- **In game, two clients:** rolling, ending and deferring turns, both alerts, and reconnecting mid-fight.
+
+## Left to the builder
+
+Type names, file layout, the wire field shapes, the save delay, how Back stores earlier turns, exact
+spacing, and how the work is split into pull requests.
