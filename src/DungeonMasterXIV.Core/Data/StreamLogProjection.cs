@@ -6,7 +6,7 @@ using DungeonMasterXIV.Net;
 
 namespace DungeonMasterXIV.Data;
 
-/// <summary>Converts session stream entries into log entries, naming each event kind.</summary>
+/// <summary>Converts a host's record, or the lines a member received, into log entries, naming each event kind.</summary>
 public static class StreamLogProjection
 {
     public static LoggedEntry From(StreamEntry entry)
@@ -31,6 +31,48 @@ public static class StreamLogProjection
 
         return entries.Select(From).ToList();
     }
+
+    /// <summary>A member's log, holding what their stream showed: placeholders stay placeholders and a blind roll keeps its "?".</summary>
+    public static IReadOnlyList<LoggedEntry> From(IEnumerable<StreamLine> received)
+    {
+        ArgumentNullException.ThrowIfNull(received);
+
+        // A kind this build does not know is not drawn, so it is not logged either.
+        return received.Where(line => Enum.IsDefined(line.Kind)).Select(From).ToList();
+    }
+
+    private static LoggedEntry From(StreamLine line)
+    {
+        var withheld = line.Withheld == true;
+        return new LoggedEntry(
+            new LoggedStamp(line.Sequence, line.AtUtcTicks),
+            NameOf(withheld ? StreamEventKind.Roll : line.Kind),
+            line.Peer,
+            ShownTextOf(line),
+            withheld ? "withheld" : ReceivedAudienceNameOf(line.Audience),
+            line.To,
+            line.RevealedBy);
+    }
+
+    private static string ShownTextOf(StreamLine line)
+    {
+        if (line.Withheld == true)
+        {
+            // Any other placeholder names the player the roll was for.
+            return line.Text is AudienceRules.ForTheDm or AudienceRules.ByTheDm ? line.Text : "rolled for a player";
+        }
+
+        return line.Audience == AudienceKind.Blind && line.RevealedBy is null
+            ? line.Roll?.SummaryWithoutResult() ?? "?"
+            : line.Text ?? string.Empty;
+    }
+
+    private static string? ReceivedAudienceNameOf(AudienceKind? kind) => kind switch
+    {
+        null or AudienceKind.Public => null,
+        { } known when Enum.IsDefined(known) => AudienceNameOf(known),
+        _ => "unknown",
+    };
 
     private static string AudienceNameOf(AudienceKind kind) => kind switch
     {

@@ -421,6 +421,18 @@ player's is retention, not recording.
     re-checking it against D-20.
   - The DM's retained log is not reached by this bullet: it may hold names and peer codes
     (product-overview D-8).
+  - **Text the plugin wrote is held to this too.** A placeholder naming the player a roll was for is
+    exported as "rolled for a player".
+- **An export marks its private lines**, so someone about to share the file can tell. A whisper, a
+  DM-side line, a private or blind roll and a placeholder all read `private`; one later shown to
+  everyone reads `revealed`; a public line carries no mark.
+  - **The mark never says who a line was for, or which mode it was sent in.**
+  - **Checked against product-overview D-20 when the field was added (format version 2):** the mark is
+    one of two fixed words describing a line, not a person. It is the same in every session's file, so
+    it joins to nothing and the labels stay unjoinable.
+- **A player's export shows what their stream showed.** A roll withheld from them is its placeholder,
+  and their own unrevealed blind roll is the expression and "?", with no total and no dice, although
+  the value is on their client (A-2.13).
 - **An accepted offer never presents an act the build does not perform.** An accept that writes
   nothing, or that writes the retained-log format (which carries peer codes), is worse than no accept.
   Either the export is actually produced, or accept is not offered while it cannot be honoured, or the
@@ -451,6 +463,11 @@ player's is retention, not recording.
   correspond and an unlabelled ordinal silently misleads anyone cross-referencing them; **and
   overclaiming fails**: the wording is "these labels mean nothing outside this file", never "these
   files cannot be related" (session-layer R-1.7a).
+- **A-2.17d** Every line that was not public is marked in the export, and the mark identifies nobody.
+  Both halves fail separately: an unmarked whisper fails, and a mark carrying its recipient fails. A
+  revealed roll that still reads `private` fails.
+- **A-2.17e** A player's export holds the lines they received. A header alone fails, and so does an
+  unrevealed blind roll's total or dice.
 - **A-2.21** A retained log is deletable from Campaign storage in settings. Retain a log, use that
   control, and assert the log is gone.
 - **A-2.22** A player's log does not survive the session unless exported; the DM's does, without being
@@ -562,7 +579,8 @@ echoing nothing by default fails, and echoing everything by default fails.
   (`2026-10-06-private-messages-and-roll-modes-design.md` decision 4).
 - **Copy may not call a blind roll secret, private, hidden from everyone, or secure**
   (session-layer R-1.7a). It need not advertise that it is defeatable. Say what it does, not what it
-  withstands.
+  withstands. The export's `private` mark (R-2.12) is not such copy: it says a line was not shown to
+  everyone, and is the same word for every private line.
 
 **Acceptance criteria**
 - **A-2.12** Blind's copy says what it does and claims nothing about what it withstands. Copy calling a

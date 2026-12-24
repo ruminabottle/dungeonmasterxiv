@@ -514,7 +514,8 @@ name into an export and offers no way for anyone else to put one there.**
 - The DM's retained log is not an export and may hold names (D-8).
 - An export format that gains a field persisting across *different* sessions (a campaign label, a
   stable code) makes the labels joinable in combination. Adding any field to an export format means
-  re-checking it against this rule.
+  re-checking it against this rule. The `private` and `revealed` marks passed that check (rolls
+  R-2.12).
 
 Reason: the display name defaults to the character name, so an export carrying display names would
 carry FFXIV character names tied to a table, a campaign and a date. That is the portable
