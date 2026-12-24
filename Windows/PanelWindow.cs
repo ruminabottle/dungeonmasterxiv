@@ -26,6 +26,7 @@ internal sealed class PanelWindow : ThemedWindow
     private readonly HostingCampaign _hosting;
     private ChatTab? _chat;
     private SessionTab? _session;
+    private InitiativeTab? _initiative;
     private SettingsTab? _settings;
 
     private Vector2? _position;
@@ -46,10 +47,11 @@ internal sealed class PanelWindow : ThemedWindow
     private PluginSettings Settings => _configurationStore.Configuration.Settings;
 
     /// <summary>Supplies the tabs once they exist; the Chat tab needs this window to switch to Session.</summary>
-    public void Attach(ChatTab chat, SessionTab session, SettingsTab settings)
+    public void Attach(ChatTab chat, SessionTab session, InitiativeTab initiative, SettingsTab settings)
     {
         _chat = chat;
         _session = session;
+        _initiative = initiative;
         _settings = settings;
     }
 
@@ -140,6 +142,9 @@ internal sealed class PanelWindow : ThemedWindow
             case PanelTab.Chat:
                 _chat?.Draw();
                 break;
+            case PanelTab.Initiative:
+                _initiative?.Draw();
+                break;
             case PanelTab.Settings:
                 _settings?.Draw();
                 break;
@@ -189,6 +194,12 @@ internal sealed class PanelWindow : ThemedWindow
         if (RailButton.Draw(Fonts, FontAwesomeIcon.Users, "Session", selected == PanelTab.Session, waiting))
         {
             Show(PanelTab.Session);
+        }
+
+        // FontAwesome's free set has no crossed swords, so a fist stands for the fight.
+        if (RailButton.Draw(Fonts, FontAwesomeIcon.FistRaised, "Initiative", selected == PanelTab.Initiative))
+        {
+            Show(PanelTab.Initiative);
         }
 
         if (!collapsed)

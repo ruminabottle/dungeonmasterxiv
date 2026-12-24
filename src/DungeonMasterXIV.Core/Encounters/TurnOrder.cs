@@ -163,6 +163,20 @@ internal sealed class TurnOrder
         ?? _all.Find(combatant => combatant is { Deferring: false, HasGone: false, Defeated: false })
         ?? _all.Find(combatant => combatant is { Deferring: true, Defeated: false });
 
+    /// <summary>Who goes next among these, in the next round if this one is over, or null when nobody can act.</summary>
+    public static Guid? NextOf(IEnumerable<Combatant> combatants, IEnumerable<Guid> comingIn)
+    {
+        var order = new TurnOrder(combatants, comingIn);
+        var next = order.UpNext();
+        if (next is null)
+        {
+            order.StartRound();
+            next = order.UpNext();
+        }
+
+        return next?.Id;
+    }
+
     public void StartRound()
     {
         for (var i = 0; i < _all.Count; i++)

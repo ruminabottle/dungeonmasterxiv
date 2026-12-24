@@ -52,6 +52,9 @@ internal sealed class JoinFlowView
         }
     }
 
+    /// <summary>What a person must know about the session itself: that it is reconnecting or closing. Null when all is well.</summary>
+    public string? SessionLine => _coordinator.ReconnectingLine ?? _ending.ClosingLine;
+
     /// <summary>The status line, countdowns and problems; drawn above the stream.</summary>
     public void DrawStatus()
     {

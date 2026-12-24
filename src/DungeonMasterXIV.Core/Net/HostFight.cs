@@ -17,6 +17,7 @@ public sealed class HostFight
     private readonly Func<bool> _hosting;
     // By the seat whose character it was rolled for. Monsters keep the bonus the DM gave them.
     private readonly Dictionary<string, int> _lastBonuses = new(StringComparer.Ordinal);
+    private Fight? _fight;
 
     internal HostFight(
         SessionAudience audience,
@@ -34,8 +35,10 @@ public sealed class HostFight
         _hosting = hosting;
     }
 
-    /// <summary>The fight, or null when there is none. For reading only: change it through this class.</summary>
-    public Fight? Current { get; private set; }
+    /// <summary>The fight, or null when there is none. Change it through this class.</summary>
+    public IReadOnlyFight? Current => _fight;
+
+    internal Fight? ToSave => _fight;
 
     /// <summary>Rises with every change to the fight, but not when the session ends and the fight is let go.</summary>
     public int Revision { get; private set; }
@@ -46,7 +49,7 @@ public sealed class HostFight
     /// <summary>Starts setting up a fight with everyone at the table, unless there already is one.</summary>
     public bool New()
     {
-        if (Current is not null || !_hosting())
+        if (_fight is not null || !_hosting())
         {
             return false;
         }
@@ -57,7 +60,7 @@ public sealed class HostFight
             Add(fight, peer);
         }
 
-        Current = fight;
+        _fight = fight;
         return Changed();
     }
 
@@ -71,18 +74,18 @@ public sealed class HostFight
             return false;
         }
 
-        Current = fight;
+        _fight = fight;
         return Changed();
     }
 
     public bool End()
     {
-        if (Current is null)
+        if (_fight is null)
         {
             return false;
         }
 
-        Current = null;
+        _fight = null;
         return Changed();
     }
 
@@ -139,32 +142,32 @@ public sealed class HostFight
     internal void Joined(AdmittedPeer peer)
     {
         _broadcast.Forget(peer.PeerCode);
-        if (Current is not { Phase: FightPhase.Setup } fight
+        if (_fight is not { Phase: FightPhase.Setup } fight
             || fight.WasRemoved(SeatKey.For(peer))
             || !AddPlayer(peer))
         {
-            _broadcast.Publish(Current);
+            _broadcast.Publish(_fight);
         }
     }
 
     internal void Resumed(PeerCode peer)
     {
         _broadcast.Forget(peer);
-        _broadcast.Publish(Current);
+        _broadcast.Publish(_fight);
     }
 
     /// <summary>Sends every view again, because those sent as the host's link dropped may be lost.</summary>
     internal void LinkRestored()
     {
         _broadcast.ForgetAll();
-        _broadcast.Publish(Current);
+        _broadcast.Publish(_fight);
     }
 
     /// <summary>Carries out a player's request, or does nothing at all if they may not make it.</summary>
     internal void Receive(PeerCode sender, FightRequest request, DateTimeOffset now)
     {
         if (_audience.Find(sender) is not { } peer
-            || Current?.Combatants.FirstOrDefault(c => c.Id == request.CombatantId) is not { } combatant
+            || _fight?.Combatants.FirstOrDefault(c => c.Id == request.CombatantId) is not { } combatant
             || combatant.OwnerSeat != SeatKey.For(peer))
         {
             return;
@@ -194,7 +197,7 @@ public sealed class HostFight
     internal void Clear()
     {
         LettingGo?.Invoke();
-        Current = null;
+        _fight = null;
         _lastBonuses.Clear();
         _broadcast.ForgetAll();
     }
@@ -232,12 +235,12 @@ public sealed class HostFight
     private static bool Add(Fight fight, AdmittedPeer peer) =>
         fight.AddPlayer(SeatKey.For(peer), peer.DisplayName.Value);
 
-    private bool Change(Func<Fight, bool> operation) => Current is { } fight && operation(fight) && Changed();
+    private bool Change(Func<Fight, bool> operation) => _fight is { } fight && operation(fight) && Changed();
 
     private bool Changed()
     {
         Revision++;
-        _broadcast.Publish(Current);
+        _broadcast.Publish(_fight);
         return true;
     }
 }

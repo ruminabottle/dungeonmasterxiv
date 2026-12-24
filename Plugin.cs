@@ -32,6 +32,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly HostingCampaign _hostingCampaign;
     private readonly FightSaver _fightSaver;
     private readonly JoinFlowView _joinFlow;
+    private readonly InitiativeTab _initiativeTab;
     private readonly CommandDispatcher _commandDispatcher;
 
     public Plugin(
@@ -78,9 +79,11 @@ public sealed class Plugin : IDalamudPlugin
             () => _configurationStore.Configuration.Settings.Relink,
             SessionEndChoiceFor(pluginInterface.ConfigDirectory));
         var audience = new AudienceChoice();
+        _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
         _panel.Attach(
             new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
             new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _fightSaver, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
+            _initiativeTab,
             SettingsTabFor(characterName, pluginInterface.ConfigDirectory));
         _commandDispatcher = new CommandDispatcher(_panel.Toggle, OpenSettingsTab);
 
@@ -189,6 +192,7 @@ public sealed class Plugin : IDalamudPlugin
 
         _fightSaver.Tick(framework.UpdateDelta);
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
+        _initiativeTab.Follow();
         RememberWhoWeAre();
     }
 

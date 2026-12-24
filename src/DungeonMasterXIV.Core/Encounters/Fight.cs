@@ -5,7 +5,7 @@ using System.Linq;
 namespace DungeonMasterXIV.Encounters;
 
 /// <summary>A fight and its rules, run only by the DM's client. Each operation says whether it changed anything.</summary>
-public sealed class Fight
+public sealed class Fight : IReadOnlyFight
 {
     public const int MaxCombatants = 50;
 
@@ -39,6 +39,7 @@ public sealed class Fight
         TurnId = state.TurnId;
         Shown = state.Shown;
         Combatants = [.. _order.All];
+        NextId = WhoIsNext();
     }
 
     public FightPhase Phase { get; private set; }
@@ -51,6 +52,9 @@ public sealed class Fight
 
     /// <summary>Whose turn it is, or null when nobody can act.</summary>
     public Guid? ActingId { get; private set; }
+
+    /// <summary>Who acts after this turn, hidden or not, or null when nobody can. Null during setup.</summary>
+    public Guid? NextId { get; private set; }
 
     public Guid TurnId { get; private set; }
 
@@ -439,8 +443,12 @@ public sealed class Fight
         CombatantNames.Settle(_order, cameIntoSight ?? [], Shown);
         UpdateShown(revealed);
         Combatants = [.. _order.All];
+        NextId = WhoIsNext();
         return true;
     }
+
+    private Guid? WhoIsNext() =>
+        Phase == FightPhase.Running ? TurnOrder.NextOf(_order.All, _order.ComingIn) : null;
 
     private void UpdateShown(Guid? revealed)
     {

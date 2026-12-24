@@ -10,6 +10,8 @@ public enum PanelTab
     Session = 1,
 
     Settings = 2,
+
+    Initiative = 3,
 }
 
 /// <summary>The plugin's saved settings: panel state, relay address, interruption window, relink memory, alias.</summary>
