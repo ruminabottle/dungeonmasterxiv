@@ -62,10 +62,11 @@ against the source: the relay does not read your address anywhere, for any purpo
 in the whole project is the server's own, used to report which port it is listening on.
 
 Its logs do contain **session codes**, because an operator who cannot tell which session an error
-belongs to cannot fix anything. A session code identifies a *session*, not a person — it stops
-existing when the session does, and two people sharing one were in a game together and already knew
-it. Logs never contain message contents; that is structurally impossible, since the relay holds no
-key.
+belongs to cannot fix anything. A session code identifies a *table*, not a person. From v0.2.0, a
+campaign usually asks for the same code each time it plays, so codes in the logs can show that two
+sessions belonged to the same group. They do not show who anyone is, and people sharing a code were
+in a game together and already knew it. Logs never contain message contents; that is structurally
+impossible, since the relay holds no key.
 
 **Retention: whatever is kept is discarded within seven days.**
 
