@@ -495,7 +495,8 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
   disappears, with no "reconnected" notice, so flapping produces no stream of messages.
 - **Messages sent while the path is down wait on the sender's machine** and go out in order when it
   returns. After the silent window the message box is disabled until then. If the window runs out,
-  waiting messages are dropped and the end message says how many were not delivered.
+  waiting messages, rolls and fight requests are dropped, and the end message says how many were not
+  delivered.
 - **When the session ends**, the end message says the DM can resume the campaign. It states how the
   product works; it is not a warning (R-1.7).
 
