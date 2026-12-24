@@ -2,6 +2,7 @@ using System;
 using Dalamud.Bindings.ImGui;
 using DungeonMasterXIV.Data;
 using DungeonMasterXIV.Net;
+using DungeonMasterXIV.Windows.Ui;
 using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
@@ -15,6 +16,8 @@ internal sealed class JoinRequestForm
 
     private readonly SessionCoordinator _coordinator;
 
+    private readonly UiFonts _fonts;
+
     private readonly Func<DisplayName> _displayName;
 
     private readonly Func<RelinkMemory> _relink;
@@ -25,20 +28,24 @@ internal sealed class JoinRequestForm
 
     public JoinRequestForm(
         SessionCoordinator coordinator,
+        UiFonts fonts,
         Func<DisplayName> displayName,
         Func<RelinkMemory> relink)
     {
         _coordinator = coordinator;
+        _fonts = fonts;
         _displayName = displayName;
         _relink = relink;
     }
 
     public void Draw()
     {
-        ImGui.InputText("Session code", ref _codeEntry, 16);
+        FieldLabel.Draw(_fonts, "Session code");
+        ImGui.InputText("##session-code", ref _codeEntry, 16);
 
         SeedNameFromSettings();
-        ImGui.InputText("Name they will see", ref _nameEntry, DisplayName.MaxUtf8Bytes);
+        FieldLabel.Draw(_fonts, "Name they will see");
+        ImGui.InputText("##join-name", ref _nameEntry, DisplayName.MaxUtf8Bytes);
 
         var willSend = DisplayName.OrNone(_nameEntry);
 

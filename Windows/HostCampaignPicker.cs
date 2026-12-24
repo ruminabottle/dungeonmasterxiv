@@ -1,6 +1,8 @@
 using System;
 using Dalamud.Bindings.ImGui;
 using DungeonMasterXIV.Campaigns;
+using DungeonMasterXIV.Windows.Ui;
+using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
 
@@ -11,7 +13,13 @@ internal sealed class HostCampaignPicker
 
     private readonly HostingCampaign _hosting;
 
-    public HostCampaignPicker(HostingCampaign hosting) => _hosting = hosting;
+    private readonly UiFonts _fonts;
+
+    public HostCampaignPicker(HostingCampaign hosting, UiFonts fonts)
+    {
+        _hosting = hosting;
+        _fonts = fonts;
+    }
 
     public void Draw()
     {
@@ -23,7 +31,8 @@ internal sealed class HostCampaignPicker
 
         var chosen = _hosting.Chosen is { } id ? _hosting.Resumable.FirstOrDefaultById(id) : null;
 
-        if (ImGui.BeginCombo("Campaign", chosen is null ? NewCampaignLabel : CampaignName.For(chosen)))
+        FieldLabel.Draw(_fonts, "Campaign");
+        if (ImGui.BeginCombo("##campaign", chosen is null ? NewCampaignLabel : CampaignName.For(chosen)))
         {
             if (ImGui.Selectable(NewCampaignLabel, chosen is null))
             {

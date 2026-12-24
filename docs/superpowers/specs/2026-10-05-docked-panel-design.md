@@ -38,9 +38,12 @@ A fourth issue is not a bug but scolds the user: pressing Send on an empty box s
 - **A button exists only for a tab that exists.** Initiative, when it ships, adds a tab and its
   button.
 - **Collapsing.** ◂ at the bottom of the rail collapses the panel to the rail alone, and ▸ restores
-  it. A collapsed panel takes no more room than the rail.
+  it. A collapsed panel takes no more room than the rail. Its title bar is hidden, and a small grip
+  at the top drags it. The panel keeps its top-left corner when it collapses or expands.
 - **What is remembered.** The selected tab and the collapsed state are kept in the plugin's settings,
-  as window-open state is today. Position and size stay Dalamud's to persist (R-0.3).
+  as window-open state is today. Position and size stay Dalamud's to persist (R-0.3). The collapsed
+  rail has its own ImGui ID, `###dmx-rail`, so its size never replaces the expanded panel's. The
+  first open is 640x560.
 - **The separate Session and Settings windows are removed.** Their content moves into the tabs as it
   is, built from the same components.
 
@@ -49,16 +52,24 @@ A fourth issue is not a bug but scolds the user: pressing Send on an empty box s
 - **Chat tab:**
   - the stream, with everything spec §4 item 7 describes;
   - the message box;
+  - with no session, no local rolls and no keep-or-lose offer: an empty state, "No session yet",
+    "Rolls you make here are only seen by you.", and a button to the Session tab;
   - the reconnecting banner, above the stream, so a person mid-conversation sees it;
   - the keep-or-lose offer, as a card at the end of the stream as now.
 - **Session tab,** top to bottom:
   - not in a session: the empty state with the Host and Join paths;
-  - hosting: the code, the code-changed warning, At the table with the returning-players choice,
-    then End session;
+  - hosting: the code, the code-changed warning, At the table, Returning players under its own
+    heading (so collapsing the table does not hide it), then End session after a clear gap;
   - joined: the status, At the table, then Leave session;
   - for the host: admission request cards;
   - the failure and undelivered banners.
-- **Settings tab:** the four sections from spec §4, with the wording unchanged.
+- **Settings tab:** the four sections from spec §4. The wording is unchanged except:
+  - "Others see you as: X", which is also true while hosting;
+  - "Reopen the panel where I left it";
+  - "No saved sessions to rejoin." when nothing is stored;
+  - the settings schema version is logged at load, not shown.
+- **Input labels sit above full-width fields** on every tab, so neither is cut short at the minimum
+  width.
 - **Session-state banners show on both tabs.** The reconnecting banner, the closing countdown
   ("The DM has ended this session…") and the undelivered-messages banner are not Chat-only or
   Session-only: each draws above the stream on Chat and at the top of the Session tab, since either
@@ -102,7 +113,8 @@ A fourth issue is not a bug but scolds the user: pressing Send on an empty box s
   A heading must not render shorter than Body. That is checked by eye in game, at font scale 1.0.
 - **An empty send does nothing.** Send, or Enter, on an empty or whitespace-only box changes nothing
   and shows nothing. Other refusals (too long, not in a session, a roll the session can't carry)
-  still show as today.
+  still show as today. Outside a session the refusal reads "You're not in a session. Start or join
+  one first."
 
 ## Spec changes
 
@@ -154,22 +166,23 @@ tabs (§2).
 
 **Next for this spec**
 
-1. **The in-game checks** listed under Verification. Nothing has been checked in game yet. Also
-   check two things by eye: whether a one-digit badge looks smaller than "9+", and whether the
-   collapsed panel's title bar is cramped by the close and pin buttons. If it is, hide the title
-   bar while collapsed and bring back a grip.
+1. **The in-game checks** listed under Verification.
+   - **Passed on v0.1.11:** `/dmx settings`, collapse and expand restoring the size, the selected tab
+     remembered across a reload, the name box clearing, hosting and ending a session, and clean
+     disable/re-enable cycles with no errors in the log.
+   - **Outstanding:** headings at scale 1.5, and everything that needs a second client: the badge
+     (including whether one digit looks smaller than "9+"), the Chat notice, Admit, private messages,
+     blind rolls and reveal, and the roster shortcut.
+   - **Not yet seen in game:** the layout and wording fixes made after v0.1.11. These are the first-open
+     size, expanding after a reload while collapsed, the grip, the narrower rail, labels above fields,
+     card times on one line, the Session tab's spacing and the Chat empty state.
 2. **Deferred minors**, each small:
-   - The very first open, and a reload while collapsed, don't give the remembered size.
-     `FirstSize` should apply with `ImGuiCond.FirstUseEver`.
-   - The rail column is about 24px wider than its buttons.
    - An empty Send clears an earlier refusal message.
    - A campaign whose name was cleared under the old code offers the carried-over name once more.
      One more clear makes it stick.
-3. **Copy:**
-   - The admission prompt's headline reads "Name (ABCD)", which puts a peer code in parentheses.
-     Parentheses are reserved for the person behind a speaker (R-2.7). This was there before this
-     spec and needs its own fix.
-   - "Reopen windows where I left them" is plural, but there is now one panel.
+3. **Copy:** the admission prompt's headline reads "Name (ABCD)", which puts a peer code in
+   parentheses. Parentheses are reserved for the person behind a speaker (R-2.7). This was there
+   before this spec and needs its own fix.
 
 **Elsewhere**
 

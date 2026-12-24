@@ -27,7 +27,7 @@ internal sealed class JoinFlowView
     {
         _coordinator = coordinator;
         _fonts = fonts;
-        _requestForm = new JoinRequestForm(coordinator, displayName, relink);
+        _requestForm = new JoinRequestForm(coordinator, fonts, displayName, relink);
         _ending = new SessionEndingView(coordinator, fonts, keepOrLose);
     }
 

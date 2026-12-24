@@ -1,7 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
@@ -29,8 +28,8 @@ internal sealed class PanelWindow : ThemedWindow
     private SessionTab? _session;
     private SettingsTab? _settings;
 
-    private Vector2 _expandedSize = FirstSize;
-    private bool _restoreSize;
+    private Vector2? _position;
+    private Vector2? _moveTo;
 
     public PanelWindow(
         ConfigurationStore configurationStore, SessionCoordinator coordinator, HostingCampaign hosting, UiFonts fonts, IPluginLog log)
@@ -72,24 +71,32 @@ internal sealed class PanelWindow : ThemedWindow
 
     public override void PreDraw()
     {
-        WindowName = _coordinator.InAHostedSession && _hosting.Current is { } campaign
+        var expandedName = _coordinator.InAHostedSession && _hosting.Current is { } campaign
             ? $"{BaseTitle} · {CampaignName.For(campaign)}###dmx-main"
             : $"{BaseTitle}###dmx-main";
 
         var baseFlags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
         if (Settings.PanelCollapsed)
         {
-            Flags = baseFlags | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize;
+            // Its own ID, so the size Dalamud keeps for the panel is never overwritten by the rail's.
+            WindowName = $"{BaseTitle}###dmx-rail";
+            Flags = baseFlags | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize;
             SizeConstraints = null;
             Size = null;
         }
         else
         {
+            WindowName = expandedName;
             Flags = baseFlags;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = MinimumSize, MaximumSize = new Vector2(float.MaxValue) };
-            Size = _restoreSize ? _expandedSize : null;
-            SizeCondition = ImGuiCond.Always;
-            _restoreSize = false;
+            Size = FirstSize;
+            SizeCondition = ImGuiCond.FirstUseEver;
+        }
+
+        if (_moveTo is { } position)
+        {
+            ImGui.SetNextWindowPos(position, ImGuiCond.Always);
+            _moveTo = null;
         }
 
         base.PreDraw();
@@ -101,15 +108,17 @@ internal sealed class PanelWindow : ThemedWindow
 
     protected override void DrawContent()
     {
+        _position = ImGui.GetWindowPos();
+
         if (Settings.PanelCollapsed)
         {
+            DrawGrip();
             DrawRail(collapsed: true);
             return;
         }
 
-        _expandedSize = ImGui.GetWindowSize() / ImGuiHelpers.GlobalScale;
-
-        var railWidth = RailButton.Size + (ImGui.GetStyle().WindowPadding.X * 2f);
+        // The gap beside the buttons belongs to the rail, so a badge overhanging its button is not clipped.
+        var railWidth = RailButton.Size + ImGui.GetStyle().ItemSpacing.X;
         using (var rail = ImRaii.Child(
             "##rail", new Vector2(railWidth, 0f), false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         {
@@ -119,7 +128,7 @@ internal sealed class PanelWindow : ThemedWindow
             }
         }
 
-        ImGui.SameLine();
+        ImGui.SameLine(0f, 0f);
         using var tab = ImRaii.Child("##tab", Vector2.Zero, false);
         if (!tab.Success)
         {
@@ -137,6 +146,33 @@ internal sealed class PanelWindow : ThemedWindow
             default:
                 _session?.Draw();
                 break;
+        }
+    }
+
+    /// <summary>A handle to drag the collapsed panel by, as tall as the title bar it stands in for so the buttons stay put.</summary>
+    private void DrawGrip()
+    {
+        float titleBarHeight;
+        using (Fonts.Title.Push())
+        {
+            titleBarHeight = ImGui.GetFrameHeight();
+        }
+
+        var size = new Vector2(RailButton.Size, titleBarHeight - ImGui.GetStyle().ItemSpacing.Y);
+        ImGui.InvisibleButton("##grip", size);
+        var held = ImGui.IsItemActive();
+        var colour = held || ImGui.IsItemHovered() ? Palette.Gold : Palette.RuleStrong;
+
+        using (Fonts.Icon.Push())
+        {
+            var glyph = FontAwesomeIcon.GripLines.ToIconString();
+            ImGui.GetWindowDrawList().AddText(
+                ImGui.GetItemRectMin() + ((size - ImGui.CalcTextSize(glyph)) / 2f), ImGui.GetColorU32(colour), glyph);
+        }
+
+        if (held && !IsPinned)
+        {
+            ImGui.SetWindowPos(ImGui.GetWindowPos() + ImGui.GetIO().MouseDelta);
         }
     }
 
@@ -191,7 +227,7 @@ internal sealed class PanelWindow : ThemedWindow
         }
 
         _configurationStore.Save();
-        _restoreSize = !collapsed;
+        _moveTo = _position;
     }
 
     private void Remember(bool isOpen)

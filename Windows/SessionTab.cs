@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
@@ -54,7 +55,7 @@ internal sealed class SessionTab
         _audience = audience;
         _showChat = showChat;
         _admissionPrompts = new AdmissionPromptView(coordinator, fonts);
-        _campaignPicker = new HostCampaignPicker(hosting);
+        _campaignPicker = new HostCampaignPicker(hosting, fonts);
     }
 
     public void Draw()
@@ -165,7 +166,9 @@ internal sealed class SessionTab
         }
 
         DrawPeople(host: true);
+        DrawReturningPlayers();
 
+        ImGui.Dummy(new Vector2(0f, Metrics.Step * 4f));
         if (_endSession.Draw("End session", "Yes, end it for everyone"))
         {
             _coordinator.StopHosting(DateTimeOffset.UtcNow);
@@ -209,16 +212,11 @@ internal sealed class SessionTab
                 }
             }
         }
+    }
 
-        if (!host)
-        {
-            return;
-        }
-
-        using (_fonts.Meta.Push())
-        {
-            ImGui.TextColored(Palette.TextMuted, "Returning players");
-        }
+    private void DrawReturningPlayers()
+    {
+        Section.Heading(_fonts, "Returning players");
 
         var letIn = _hosting.LetsReturningPlayersIn;
         if (ImGui.RadioButton("Ask me each time", !letIn))

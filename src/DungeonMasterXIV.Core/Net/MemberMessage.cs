@@ -7,6 +7,8 @@ namespace DungeonMasterXIV.Net;
 /// <summary>Checks a member's chat message or roll and sends it to the host sealed, holding it while the path is down.</summary>
 internal sealed class MemberMessage
 {
+    public const string NotInASession = "You're not in a session. Start or join one first.";
+
     private readonly RelayLink _link;
     private readonly Func<SessionCode?> _code;
     private readonly Func<byte[]?> _sessionKey;
@@ -38,7 +40,7 @@ internal sealed class MemberMessage
 
         if (_code() is null || _sessionKey() is null)
         {
-            return new MessageDraft(null, MessageFault.NotInASession, "This client is not in a session.");
+            return new MessageDraft(null, MessageFault.NotInASession, NotInASession);
         }
 
         _waiting.Enqueue(new SessionContent { Saying = draft.Text!, Audience = audience?.ForSending(isRoll: false) });
@@ -58,7 +60,7 @@ internal sealed class MemberMessage
 
         if (_code() is null || _sessionKey() is null)
         {
-            return "This client is not in a session.";
+            return NotInASession;
         }
 
         _waiting.Enqueue(new SessionContent { Rolling = roll, Audience = audience?.ForSending(isRoll: true) });

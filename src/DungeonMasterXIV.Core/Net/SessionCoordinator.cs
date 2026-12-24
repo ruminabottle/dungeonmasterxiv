@@ -98,7 +98,7 @@ public sealed class SessionCoordinator
 
         if (_parts.HostIdentity.OwnPeerCode() is not { } own)
         {
-            return new MessageDraft(null, MessageFault.NotInASession, "This client is not in a session.");
+            return new MessageDraft(null, MessageFault.NotInASession, MemberMessage.NotInASession);
         }
 
         if (!AudienceRules.TryResolve(addressed, isRoll: false, null, Audience, out var privacy))
@@ -128,7 +128,7 @@ public sealed class SessionCoordinator
 
         if (_parts.HostIdentity.OwnPeerCode() is not { } own)
         {
-            return "This client is not in a session.";
+            return MemberMessage.NotInASession;
         }
 
         if (!AudienceRules.TryResolve(addressed, isRoll: true, null, Audience, out var privacy))

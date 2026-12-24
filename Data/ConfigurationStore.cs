@@ -30,6 +30,8 @@ public sealed class ConfigurationStore
                 break;
         }
 
+        log.Information("Settings schema version {Version}.", Configuration.Version);
+
         if (PluginSettings.RequiresWriteOnLoad(LoadedVersion))
         {
             Save();
