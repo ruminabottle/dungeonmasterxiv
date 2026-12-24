@@ -35,7 +35,7 @@ internal sealed class SettingsTab
 
     private const string NameNeedsACampaign =
         "A name is saved with a campaign, and no campaign is open. Until you open or create one, "
-        + "you will join as your character name and this box cannot be changed.";
+        + "others see you as your character name and this box cannot be changed.";
 
     private const string InvalidRelayWarning =
         "This is not a usable relay address. It must start with wss:// - or ws:// for a relay "

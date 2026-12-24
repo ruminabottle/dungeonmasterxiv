@@ -72,7 +72,7 @@ internal sealed class PanelWindow : ThemedWindow
     public override void PreDraw()
     {
         var expandedName = _coordinator.InAHostedSession && _hosting.Current is { } campaign
-            ? $"{BaseTitle} · {CampaignName.For(campaign)}###dmx-main"
+            ? $"{BaseTitle} · {CampaignName.For(campaign, _hosting.Resumable)}###dmx-main"
             : $"{BaseTitle}###dmx-main";
 
         var baseFlags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;

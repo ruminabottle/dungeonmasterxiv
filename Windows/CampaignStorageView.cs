@@ -11,6 +11,12 @@ namespace DungeonMasterXIV.Windows;
 /// <summary>Lists stored campaigns and unreadable campaign files in settings, each with a delete that asks to confirm.</summary>
 internal sealed class CampaignStorageView
 {
+    private const string CampaignLoss =
+        "Deletes this campaign and its saved players. This can't be undone.";
+
+    private const string UnreadableFileLoss =
+        "Deletes this file and any campaigns and players still in it. This can't be undone.";
+
     private readonly CampaignStore _store;
 
     private readonly CampaignDeletion _deletion;
@@ -75,7 +81,7 @@ internal sealed class CampaignStorageView
 
             if (_prompt.IsAwaiting(row.FileName))
             {
-                DrawConfirmation();
+                DrawConfirmation(UnreadableFileLoss);
             }
             else if (ActionRow.Secondary("Delete file"))
             {
@@ -117,7 +123,7 @@ internal sealed class CampaignStorageView
 
         if (awaiting)
         {
-            DrawConfirmation();
+            DrawConfirmation(CampaignLoss);
             return;
         }
 
@@ -128,11 +134,9 @@ internal sealed class CampaignStorageView
         }
     }
 
-    private void DrawConfirmation()
+    private void DrawConfirmation(string loss)
     {
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Delete permanently?");
-        ImGui.SameLine();
+        ImGui.TextWrapped(loss);
 
         if (ActionRow.Edged("Yes, delete", Palette.Danger, Palette.Danger))
         {

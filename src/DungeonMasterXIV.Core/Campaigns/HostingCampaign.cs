@@ -1,12 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DungeonMasterXIV.Campaigns;
 
-/// <summary>Holds the campaign chosen for hosting and the one in use, creating one if none was chosen or found.</summary>
+/// <summary>Holds the campaign chosen for hosting, by default the last one hosted, and the one in use.</summary>
 public sealed class HostingCampaign
 {
     private readonly CampaignStore _store;
+
+    private Guid? _picked;
+
+    private bool _startNew;
 
     public HostingCampaign(CampaignStore store)
     {
@@ -15,15 +20,38 @@ public sealed class HostingCampaign
         _store = store;
     }
 
-    public Guid? Chosen { get; set; }
+    /// <summary>The campaign the next session resumes, or null when it starts a new one.</summary>
+    public Campaign? Chosen =>
+        _startNew ? null : (_picked is { } picked ? _store.Find(picked) : null) ?? MostRecent;
 
     public Campaign? Current { get; private set; }
 
     public IReadOnlyList<Campaign> Resumable => _store.Campaigns;
 
+    private Campaign? MostRecent =>
+        _store.Campaigns.MaxBy(campaign => campaign.LastHostedUtc ?? campaign.CreatedUtc);
+
+    public void Choose(Guid campaignId)
+    {
+        _picked = campaignId;
+        _startNew = false;
+    }
+
+    public void ChooseNew()
+    {
+        _picked = null;
+        _startNew = true;
+    }
+
+    /// <summary>Opens the chosen campaign, or a new one, and makes it the default for the next session.</summary>
     public Campaign StartFor()
     {
-        Current = (Chosen is { } chosen ? _store.Find(chosen) : null) ?? _store.Create(null);
+        Current = Chosen ?? _store.Create(null);
+        _picked = null;
+        _startNew = false;
+
+        Current.LastHostedUtc = DateTimeOffset.UtcNow;
+        _store.Save(Current);
         return Current;
     }
 

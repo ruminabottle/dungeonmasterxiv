@@ -171,6 +171,7 @@ internal sealed class SessionTab
         ImGui.Dummy(new Vector2(0f, Metrics.Step * 4f));
         if (_endSession.Draw("End session", "Yes, end it for everyone"))
         {
+            _joinFlow.OpenOffer();
             _coordinator.StopHosting(DateTimeOffset.UtcNow);
             _hosting.Ended();
         }

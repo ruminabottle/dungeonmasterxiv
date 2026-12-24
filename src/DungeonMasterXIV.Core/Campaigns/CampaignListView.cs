@@ -14,7 +14,7 @@ public static class CampaignListView
 
         foreach (var campaign in campaigns)
         {
-            rows.Add(new CampaignRow(campaign.CampaignId, Label(campaign), Detail(campaign)));
+            rows.Add(new CampaignRow(campaign.CampaignId, CampaignName.For(campaign, campaigns), Detail(campaign)));
         }
 
         return rows;
@@ -51,8 +51,6 @@ public static class CampaignListView
         CampaignFileProblem.StillHoldsCampaigns => StillHoldsCampaignsDetail,
         _ => LeftBehindDetail,
     };
-
-    private static string Label(Campaign campaign) => CampaignName.For(campaign);
 
     private static string Detail(Campaign campaign)
     {

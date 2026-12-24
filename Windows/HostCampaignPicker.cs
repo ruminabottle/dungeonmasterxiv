@@ -6,7 +6,7 @@ using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
 
-/// <summary>Lets the host choose a stored campaign to resume, or a new one, before starting a session.</summary>
+/// <summary>Lets the host choose a campaign before starting a session: the last one hosted unless they pick another or a new one.</summary>
 internal sealed class HostCampaignPicker
 {
     public const string NewCampaignLabel = "Start a new campaign";
@@ -29,21 +29,22 @@ internal sealed class HostCampaignPicker
             return;
         }
 
-        var chosen = _hosting.Chosen is { } id ? _hosting.Resumable.FirstOrDefaultById(id) : null;
+        var chosen = _hosting.Chosen;
 
         FieldLabel.Draw(_fonts, "Campaign");
-        if (ImGui.BeginCombo("##campaign", chosen is null ? NewCampaignLabel : CampaignName.For(chosen)))
+        if (ImGui.BeginCombo("##campaign", chosen is null ? NewCampaignLabel : CampaignName.For(chosen, resumable)))
         {
             if (ImGui.Selectable(NewCampaignLabel, chosen is null))
             {
-                _hosting.Chosen = null;
+                _hosting.ChooseNew();
             }
 
             foreach (var campaign in resumable)
             {
-                if (ImGui.Selectable(CampaignName.For(campaign), chosen?.CampaignId == campaign.CampaignId))
+                var label = $"{CampaignName.For(campaign, resumable)}###{campaign.CampaignId}";
+                if (ImGui.Selectable(label, chosen?.CampaignId == campaign.CampaignId))
                 {
-                    _hosting.Chosen = campaign.CampaignId;
+                    _hosting.Choose(campaign.CampaignId);
                 }
             }
 

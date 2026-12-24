@@ -7,7 +7,7 @@ using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
 
-/// <summary>The joiner's side of the session window: status, banners, leaving, and the request form.</summary>
+/// <summary>The joiner's side of the session window: status, banners, leaving, and the request form. Also holds the keep-or-lose offer for both sides.</summary>
 internal sealed class JoinFlowView
 {
     private readonly SessionCoordinator _coordinator;
@@ -86,7 +86,10 @@ internal sealed class JoinFlowView
         }
     }
 
-    /// <summary>The keep-or-lose offer after leaving, drawn as a card at the end of the stream.</summary>
+    /// <summary>Opens the keep-or-lose offer for a host about to end the session.</summary>
+    public void OpenOffer() => _ending.OpenOffer();
+
+    /// <summary>The keep-or-lose offer after leaving or ending a session, drawn as a card at the end of the stream.</summary>
     public bool DrawOffer() => _ending.DrawOffer();
 
     /// <summary>True while the keep-or-lose offer is open, so the Host and Join paths wait.</summary>

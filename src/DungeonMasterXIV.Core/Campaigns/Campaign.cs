@@ -22,6 +22,9 @@ public sealed class Campaign
 
     public DateTimeOffset CreatedUtc { get; set; }
 
+    /// <summary>When a session was last started with this campaign; null when it was last hosted by an older build.</summary>
+    public DateTimeOffset? LastHostedUtc { get; set; }
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? UnknownProperties { get; set; }
 

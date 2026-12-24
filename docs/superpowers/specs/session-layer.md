@@ -674,8 +674,9 @@ Constraints on the conveyance:
 (product-overview D-17 states the rule; the details that make it checkable are here.)
 
 - **Hosting never blocks on a campaign choice and never refuses.** A DM who does nothing gets a
-  working session; not choosing always means a new campaign. **Hosting stays one action for a DM with
-  nothing to resume.** The widget is an engineering choice.
+  working session. **Not choosing resumes the campaign hosted most recently**, or starts a new one when
+  none is stored; "Start a new campaign" stays in the picker, and picking it holds. **Hosting stays
+  one action for a DM with nothing to resume.** The widget is an engineering choice.
 - **A campaign exists before any participant is created**, in every case.
 - **When prior campaigns exist, resuming one is reachable from the host flow without navigating
   away.** Pure auto-create would silently give a DM resuming last week's game a new campaign and lose
@@ -696,10 +697,12 @@ Constraints on the conveyance:
   relink (R-1.5).
 - **An auto-created campaign is recognisable to its own DM a week later without them having typed
   anything, and is renameable.** A GUID or an empty label fails.
-- **Its name is the creation date, then the clock time**, rendered in the reader's culture at the
-  moment they read it:
-  - The time is **local**, never UTC; a DM recognises the hour they sat at the table.
-  - "Order" means date then time. The order inside the date is the culture's.
+- **Its name is the creation date, short, then "campaign"**, rendered in the reader's culture at the
+  moment they read it, and the same wherever it is shown:
+  - The date is an abbreviated month and a day, in the culture's own order.
+  - The **year** is added only when it is not the current one, and the **clock time** only when another
+    unnamed campaign was created the same day.
+  - Date and time are **local**, never UTC; a DM recognises the hour they sat at the table.
   - **No weekday**, and its absence is pinned, because some cultures inject one into the long-date
     pattern. For a weekly game every campaign would show the same weekday.
   - **No "Session of" prefix.** A campaign is not a session (R-1.2a), and the prefix becomes a
@@ -707,8 +710,9 @@ Constraints on the conveyance:
   - **A clock time, not "evening".** Where evening begins is a ruling nobody asked for; a clock time
     needs none and formats per culture for free. The time is a tiebreaker; the date does the
     recognising.
-  - Example, holding the instant and timezone fixed and varying only culture: a DM at UTC-4 whose
-    table sat at 16:14 local sees en-US `August 28, 2026, 4:14 PM` or en-GB `28 August 2026, 16:14`.
+  - Example: a table that sat on 28 August 2026 at 16:14 local reads en-US `Aug 28 campaign` or en-GB
+    `28 Aug campaign`; from 2027, `Aug 28, 2026 campaign`; beside a second one from that day,
+    `Aug 28 campaign, 4:14 PM`.
     The components and their order are load-bearing, not the punctuation.
 - **A campaign carries a persisted name of its own.** Renameable needs somewhere for the rename to
   live, and the name is never synthesised from the session code.
@@ -734,10 +738,10 @@ Constraints on the conveyance:
 - **A-1.9k-4** A campaign's displayed name does not change when its session code changes, and never
   comes to name a different campaign. Move a code from one campaign to another and assert neither name
   moved.
-- **A-1.9k-5** The auto-created name is the creation date followed by the local clock time, with no
-  weekday and no prefix naming it a session, rendered in the reader's culture. A `Session of…` prefix
-  fails; a coarse period such as "evening" fails. Verified against the shipped build, not against this
-  document.
+- **A-1.9k-5** The auto-created name is the short creation date and "campaign", with the year or the local
+  clock time only when needed, no weekday and no prefix naming it a session, rendered in the reader's
+  culture. A `Session of…` prefix fails; a coarse period such as "evening" fails. Verified against the
+  shipped build, not against this document.
 - **A-1.9m** No participant is minted to populate a resumed campaign's roster; a build that creates
   participants at the picker fails. This is about **where** a participant is minted, not whether:
   A-1.9f requires admission to mint one. The two are a complementary pair over the same operation.
@@ -807,7 +811,7 @@ recognises them instead, at the admission prompt.**
   of its participants, UUIDs or state remains on disk.
 - **This lives in settings, under "Campaign storage", and nowhere else.** The host flow and the
   campaign picker never offer deletion. It is kept separate from the player's own storage (R-1.5b).
-  Deleting asks for a deliberate confirmation that states what is lost.
+  Deleting asks for a deliberate confirmation that states what is lost, for an unreadable file too.
 - **A campaign being hosted cannot be deleted.** Its row reads "In use" until the session ends, and a
   confirmation opened before hosting began deletes nothing.
 - Nothing in this store, and nothing exported from it, links a participant across two different session
