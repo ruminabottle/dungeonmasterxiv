@@ -12,7 +12,7 @@ namespace DungeonMasterXIV.Net;
 public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
 {
     private readonly ISessionTransportLog _log;
-    private ClientWebSocket? _socket;
+    private volatile ClientWebSocket? _socket;
     private CancellationTokenSource? _lifetime;
     private bool _connecting;
 
@@ -53,23 +53,22 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
     public void Disconnect()
     {
         _connecting = false;
-        if (_lifetime is not null)
-        {
-            _lifetime.Cancel();
-            _lifetime.Dispose();
-            _lifetime = null;
-        }
+        var lifetime = _lifetime;
+        _lifetime = null;
 
-        if (_socket is null)
+        if (_socket is not { } socket)
         {
+            lifetime?.Dispose();
             return;
         }
 
-        var socket = _socket;
         _socket = null;
         _connected = null;
 
+        // Cancelled only after the close: cancelling aborts the socket, and the relay would hold the session as if it dropped.
         CloseThenDispose(socket);
+        lifetime?.Cancel();
+        lifetime?.Dispose();
         _log.Information("Session relay connection closed.");
     }
 
@@ -130,6 +129,9 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
+        catch (Exception) when (!ReferenceEquals(socket, _socket))
+        {
+        }
         catch (Exception exception) when (exception is WebSocketException
                                               or OperationCanceledException
                                               or ObjectDisposedException
@@ -167,6 +169,11 @@ public sealed class WebSocketSessionTransport : ISessionTransport, IDisposable
             do
             {
                 result = await socket.ReceiveAsync(buffer.AsMemory(), token).ConfigureAwait(false);
+
+                if (!ReferenceEquals(socket, _socket))
+                {
+                    return;
+                }
 
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
