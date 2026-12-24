@@ -3,13 +3,19 @@ using System.Threading.Channels;
 
 namespace DungeonMasterXIV.Relay.Transport;
 
-/// <summary>A relay connection over a WebSocket that queues outbound messages and aborts if the queue fills.</summary>
+/// <summary>A relay connection over a WebSocket that queues outbound messages and its close, and aborts if the queue fills or the close goes unanswered.</summary>
 public sealed class WebSocketRelayConnection : IRelayConnection, IAsyncDisposable
 {
+    private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5);
+
     private readonly WebSocket _socket;
     private readonly Channel<byte[]> _outbound;
     private readonly CancellationTokenSource _aborting = new();
+    private readonly CancellationTokenSource _closeDeadline = new();
+    private readonly CancellationTokenRegistration _abortAtDeadline;
     private readonly Task _pump;
+
+    private volatile bool _closing;
 
     public WebSocketRelayConnection(string id, WebSocket socket, int queueCapacity)
     {
@@ -21,6 +27,7 @@ public sealed class WebSocketRelayConnection : IRelayConnection, IAsyncDisposabl
             FullMode = BoundedChannelFullMode.Wait,
         });
 
+        _abortAtDeadline = _closeDeadline.Token.Register(_socket.Abort);
         _pump = Task.Run(DrainAsync);
     }
 
@@ -28,9 +35,11 @@ public sealed class WebSocketRelayConnection : IRelayConnection, IAsyncDisposabl
 
     public bool FellBehind { get; private set; }
 
+    public bool Closing => _closing;
+
     public ValueTask SendAsync(byte[] bytes, CancellationToken cancellationToken)
     {
-        if (_outbound.Writer.TryWrite(bytes))
+        if (_outbound.Writer.TryWrite(bytes) || _closing)
         {
             return ValueTask.CompletedTask;
         }
@@ -41,36 +50,36 @@ public sealed class WebSocketRelayConnection : IRelayConnection, IAsyncDisposabl
         return ValueTask.CompletedTask;
     }
 
-    public async ValueTask CloseAsync(CancellationToken cancellationToken)
+    // Callers act for other connections, so this only queues the close; the deadline covers sending it and the answer.
+    public ValueTask CloseAsync(CancellationToken cancellationToken)
     {
+        if (_closing)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        _closing = true;
         _outbound.Writer.TryComplete();
-        await _pump.ConfigureAwait(false);
 
         try
         {
-            if (_socket.State == WebSocketState.Open)
-            {
-                await _socket
-                    .CloseAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-        }
-        catch (WebSocketException)
-        {
-        }
-        catch (OperationCanceledException)
-        {
+            _closeDeadline.CancelAfter(CloseTimeout);
         }
         catch (ObjectDisposedException)
         {
         }
+
+        return ValueTask.CompletedTask;
     }
 
     public async ValueTask DisposeAsync()
     {
+        _closing = true;
         _outbound.Writer.TryComplete();
         await _aborting.CancelAsync().ConfigureAwait(false);
         await _pump.ConfigureAwait(false);
+        await _abortAtDeadline.DisposeAsync().ConfigureAwait(false);
+        _closeDeadline.Dispose();
         _aborting.Dispose();
     }
 
@@ -89,11 +98,21 @@ public sealed class WebSocketRelayConnection : IRelayConnection, IAsyncDisposabl
                     .SendAsync(bytes, WebSocketMessageType.Binary, endOfMessage: true, _aborting.Token)
                     .ConfigureAwait(false);
             }
+
+            if (_socket.State == WebSocketState.Open)
+            {
+                await _socket
+                    .CloseOutputAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, _aborting.Token)
+                    .ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException)
         {
         }
         catch (WebSocketException)
+        {
+        }
+        catch (ObjectDisposedException)
         {
         }
     }

@@ -35,7 +35,8 @@ public sealed class WebSocketRelayEndpoint(
         {
             closedCleanly = await PumpAsync(socket, connection, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (exception is OperationCanceledException
+            || (exception is WebSocketException && cancellationToken.IsCancellationRequested))
         {
             reason = _lifetime.ApplicationStopping.IsCancellationRequested
                 ? "relay shutting down"
@@ -78,21 +79,27 @@ public sealed class WebSocketRelayEndpoint(
         }
     }
 
-    private async Task<bool> PumpAsync(WebSocket socket, IRelayConnection connection, CancellationToken cancellationToken)
+    private async Task<bool> PumpAsync(
+        WebSocket socket,
+        WebSocketRelayConnection connection,
+        CancellationToken cancellationToken)
     {
         var buffer = new byte[_options.ReceiveChunkBytes];
 
-        while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+        while (socket.State is WebSocketState.Open or WebSocketState.CloseSent)
         {
             using var message = new MemoryStream();
             WebSocketReceiveResult result;
 
             do
             {
-                result = await socket.ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+                // Not cancelled when the client disconnects, so a close frame it sent just before is still read.
+                result = await socket.ReceiveAsync(buffer, CancellationToken.None).ConfigureAwait(false);
 
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
+                    // Starts the close deadline, so a client that has stopped reading can't stall the answer to its close.
+                    await connection.CloseAsync(cancellationToken).ConfigureAwait(false);
                     await CloseQuietlyAsync(socket, cancellationToken).ConfigureAwait(false);
                     return true;
                 }
@@ -106,6 +113,12 @@ public sealed class WebSocketRelayEndpoint(
                 message.Write(buffer.AsSpan(0, result.Count));
             }
             while (!result.EndOfMessage);
+
+            // Until a client the relay is closing answers, what it still sends is read and ignored.
+            if (connection.Closing)
+            {
+                continue;
+            }
 
             await _hub.ReceiveAsync(connection, message.ToArray(), cancellationToken).ConfigureAwait(false);
         }
