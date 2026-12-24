@@ -69,7 +69,7 @@ public sealed class Fight
 
     public bool AddPlayer(string seat, string name)
     {
-        if (string.IsNullOrEmpty(seat) || HasCharacterOf(seat)
+        if (string.IsNullOrEmpty(seat) || PlaysACharacter(seat)
             || !HasRoomFor(1) || !CombatantNames.TryClean(name, out var clean))
         {
             return false;
@@ -317,6 +317,10 @@ public sealed class Fight
     private bool HiddenActs => _order.Find(ActingId) is { Hidden: true };
 
     private bool HasRoomFor(int count) => _order.All.Count + count <= MaxCombatants;
+
+    // The DM can hand someone's character to the new seat they returned with.
+    private bool PlaysACharacter(string seat) => HasCharacterOf(seat)
+        || _order.All.Any(combatant => combatant.CharacterOf is not null && combatant.OwnerSeat == seat);
 
     private bool HasCharacterOf(string seat) => _order.All.Any(combatant => combatant.CharacterOf == seat);
 
