@@ -68,6 +68,11 @@
     <None Update="Data/Fonts/*.ttf;Data/Fonts/*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Its licence asks for this notice in every copy, and the DLL ships in the release zip. -->
+  <ItemGroup>
+    <None Update="Data/Licenses/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Which names go with which monsters, which the game's own data does not say. tools/monster-names rebuilds it. -->
   <ItemGroup>
     <None Update="Data/Monsters/*" CopyToOutputDirectory="PreserveNewest" />
