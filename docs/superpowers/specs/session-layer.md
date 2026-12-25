@@ -576,8 +576,9 @@ Two questions, two mechanisms (product-overview D-17):
   choice. Only one client can prove possession, so "two clients claim the same key" cannot arise.
 - **The host proves itself too.** Anyone can take a code that has come free, so the resume also carries
   random bytes, sealed, and the host seals the same bytes into its answer. Until that answer arrives
-  the player ignores everything sent as the host's, asks again every five seconds, and is still
-  reconnecting; the seat clock runs as usual. The host says it can do this, sealed, when it admits the
+  the player ignores all session content, asks again every five seconds, and is still reconnecting;
+  the seat clock runs as usual. A refusal, a lapse or an answer naming another host is not proven, so
+  whoever holds the code can still end the wait; the player keeps their log. The host says it can do this, sealed, when it admits the
   player. One that has not (v0.1.12 and older) is believed as before.
 - **A relink supersedes a stale seat; it never sits alongside one.** A relink under a new key clears
   any seat still held for that player. The harm being prevented is a player **locked out by their own
