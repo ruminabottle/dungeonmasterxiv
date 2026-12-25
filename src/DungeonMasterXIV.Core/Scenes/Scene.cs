@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DungeonMasterXIV.Net;
+
+namespace DungeonMasterXIV.Scenes;
+
+/// <summary>The NPCs a DM has placed, in the order they were added, and the limits they keep to.</summary>
+public sealed class Scene
+{
+    public const int MaxNpcs = 8;
+    public const float MinSize = 0.25f;
+    public const float MaxSize = 4f;
+
+    // No zone in the game comes near this far from its middle.
+    private const float MaxCoordinate = 100_000f;
+
+    private readonly List<SceneNpc> _npcs = [];
+
+    public IReadOnlyList<SceneNpc> Npcs => _npcs;
+
+    public bool IsFull => _npcs.Count >= MaxNpcs;
+
+    /// <summary>Adds an NPC, or returns null when the scene is full or a part of it could not be right.</summary>
+    public SceneNpc? Add(SceneNpc npc)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+
+        var added = npc with { Id = Guid.NewGuid() };
+        if (IsFull || !IsSound(added))
+        {
+            return null;
+        }
+
+        _npcs.Add(added);
+        return added;
+    }
+
+    /// <summary>Changes an NPC; false when it is gone, nothing changed, or the result could not be right.</summary>
+    public bool Change(Guid id, Func<SceneNpc, SceneNpc> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        var index = _npcs.FindIndex(npc => npc.Id == id);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var changed = change(_npcs[index]) with { Id = id };
+        if (changed == _npcs[index] || !IsSound(changed))
+        {
+            return false;
+        }
+
+        _npcs[index] = changed;
+        return true;
+    }
+
+    public bool Remove(Guid id) => _npcs.RemoveAll(npc => npc.Id == id) > 0;
+
+    /// <summary>A name as it may be shown, or null when it is refused. An empty one is allowed and shows nothing.</summary>
+    public static string? CleanName(string? typed) =>
+        string.IsNullOrWhiteSpace(typed) ? string.Empty
+        : DisplayName.TryParse(typed, out var name) ? name.Value
+        : null;
+
+    /// <summary>Brings an angle into the half turn either side of zero, as the game keeps them.</summary>
+    public static float Turned(float radians) => MathF.IEEERemainder(radians, MathF.Tau);
+
+    /// <summary>Rebuilds a scene, or returns null when any part of it could not have been placed.</summary>
+    internal static Scene? From(IReadOnlyList<SceneNpc?> npcs)
+    {
+        if (npcs.Count > MaxNpcs || !npcs.All(IsSound) || npcs.DistinctBy(npc => npc!.Id).Count() != npcs.Count)
+        {
+            return null;
+        }
+
+        var scene = new Scene();
+        scene._npcs.AddRange(npcs!);
+        return scene;
+    }
+
+    private static bool IsSound(SceneNpc? npc) =>
+        npc is { Look.IsSound: true, Place.IsSound: true }
+        && npc.Id != Guid.Empty
+        && CleanName(npc.Name) == npc.Name
+        && IsCoordinate(npc.X) && IsCoordinate(npc.Y) && IsCoordinate(npc.Z)
+        && float.Abs(npc.Facing) <= MathF.Tau
+        && npc.Size is >= MinSize and <= MaxSize;
+
+    // Comparisons with NaN are false, so this refuses it too.
+    private static bool IsCoordinate(float value) => float.Abs(value) <= MaxCoordinate;
+}

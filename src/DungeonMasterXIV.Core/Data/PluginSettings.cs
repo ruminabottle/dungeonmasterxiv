@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DungeonMasterXIV.Data;
 
@@ -12,12 +13,19 @@ public enum PanelTab
     Settings = 2,
 
     Initiative = 3,
+
+    Scene = 4,
 }
 
-/// <summary>The plugin's saved settings: panel state, relay address, interruption window, relink memory, alias, game chat alerts.</summary>
+/// <summary>A monster's body and one of its names, by the game's own ids.</summary>
+public sealed record KnownMonster(uint BaseId, uint NameId);
+
+/// <summary>The plugin's saved settings: panel state, relay address, interruption window, relink memory, alias, game chat alerts, known monsters.</summary>
 public sealed class PluginSettings
 {
     public const int CurrentSchemaVersion = 1;
+
+    public const int MaxKnownMonsters = 1000;
 
     public bool MainWindowOpen { get; set; }
 
@@ -39,6 +47,26 @@ public sealed class PluginSettings
 
     /// <summary>Whether fights are announced to this player in their own game chat.</summary>
     public bool GameChatAlerts { get; set; } = true;
+
+    /// <summary>Monsters this player has used by targeting them, newest last, which the shipped list may lack.</summary>
+    public List<KnownMonster> KnownMonsters { get; set; } = [];
+
+    /// <summary>Remembers a monster, dropping the oldest past the limit; false when it is already known.</summary>
+    public bool Remember(KnownMonster monster)
+    {
+        if (KnownMonsters.Contains(monster))
+        {
+            return false;
+        }
+
+        KnownMonsters.Add(monster);
+        if (KnownMonsters.Count > MaxKnownMonsters)
+        {
+            KnownMonsters.RemoveRange(0, KnownMonsters.Count - MaxKnownMonsters);
+        }
+
+        return true;
+    }
 
     public TimeSpan InterruptionWindowOrDefault() =>
         Net.TransportContract.IsKeepAliveSafeFor(InterruptionWindow)

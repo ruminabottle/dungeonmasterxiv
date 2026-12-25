@@ -54,6 +54,7 @@ internal sealed class SessionWiring
             new FightBroadcast(Roster, Admissions.Audience),
             capabilities.DiceSource,
             () => Liveness.InAHostedSession);
+        Scene = new HostScene(() => Liveness.InAHostedSession);
     }
 
     internal HostSession Host { get; } = new();
@@ -89,6 +90,8 @@ internal sealed class SessionWiring
     internal HostStream Stream { get; }
 
     internal HostFight Fight { get; }
+
+    internal HostScene Scene { get; }
 
     internal SessionResources Resources { get; }
 

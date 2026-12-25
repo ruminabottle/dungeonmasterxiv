@@ -3,17 +3,19 @@ using System.Collections.Generic;
 using System.Linq;
 using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Net;
+using DungeonMasterXIV.Scenes;
 
 namespace DungeonMasterXIV.Campaigns;
 
-/// <summary>Saves the DM's fight in the campaign being hosted, and brings it back when that is hosted again.</summary>
-public sealed class FightSaver
+/// <summary>Saves the DM's fight and scene in the campaign being hosted, and brings them back when that is hosted again.</summary>
+public sealed class CampaignSaver
 {
     /// <summary>How long the first unsaved change waits, so that a burst becomes one write.</summary>
     public static readonly TimeSpan Delay = TimeSpan.FromSeconds(2);
 
     private readonly CampaignStore _store;
     private readonly HostFight _fight;
+    private readonly HostScene _scene;
     private readonly ICampaignStoreLog _log;
 
     // Holds more than one only when a write failed and another campaign was hosted since.
@@ -22,22 +24,29 @@ public sealed class FightSaver
     private readonly HashSet<Campaign> _failureLogged = [];
 
     private Campaign? _hosted;
-    private int _seenRevision;
+    private int _seenFight;
+    private int _seenScene;
+
+    // Kept apart, so that saving one never overwrites the other when it could not be read.
+    private bool _fightChanged;
+    private bool _sceneChanged;
     private TimeSpan _waited;
 
-    public FightSaver(CampaignStore store, HostFight fight, ICampaignStoreLog log)
+    public CampaignSaver(CampaignStore store, HostFight fight, HostScene scene, ICampaignStoreLog log)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(fight);
+        ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(log);
 
         _store = store;
         _fight = fight;
+        _scene = scene;
         _log = log;
         _fight.LettingGo += HostingStopped;
     }
 
-    /// <summary>Brings back the campaign's fight and follows it from now on. Call it once hosting has started.</summary>
+    /// <summary>Brings back the campaign's fight and scene and follows them from now on. Call it once hosting has started.</summary>
     public void HostingStarted(Campaign campaign)
     {
         ArgumentNullException.ThrowIfNull(campaign);
@@ -57,7 +66,24 @@ public sealed class FightSaver
             }
         }
 
-        _seenRevision = _fight.Revision;
+        if (campaign.Scene is { } savedScene)
+        {
+            if (SceneFile.TryLoad(savedScene, out var scene) && scene is not null)
+            {
+                _scene.Restore(scene);
+            }
+            else
+            {
+                _log.Warning(
+                    $"The NPCs saved in campaign {campaign.CampaignId} could not be read, so the campaign opens "
+                    + "without them. They stay in the campaign's file until a new one is placed.");
+            }
+        }
+
+        _seenFight = _fight.Revision;
+        _seenScene = _scene.Revision;
+        _fightChanged = false;
+        _sceneChanged = false;
     }
 
     public void Tick(TimeSpan sinceLastTick)
@@ -95,9 +121,22 @@ public sealed class FightSaver
 
     private void NoteChange()
     {
-        if (_hosted is not null && _fight.Revision != _seenRevision)
+        if (_hosted is null)
         {
-            _seenRevision = _fight.Revision;
+            return;
+        }
+
+        if (_fight.Revision != _seenFight)
+        {
+            _seenFight = _fight.Revision;
+            _fightChanged = true;
+            _unwritten.Add(_hosted);
+        }
+
+        if (_scene.Revision != _seenScene)
+        {
+            _seenScene = _scene.Revision;
+            _sceneChanged = true;
             _unwritten.Add(_hosted);
         }
     }
@@ -121,9 +160,16 @@ public sealed class FightSaver
     {
         try
         {
-            if (campaign == _hosted)
+            if (campaign == _hosted && _fightChanged)
             {
                 campaign.Fight = _fight.ToSave is { } current ? FightFile.Save(current) : null;
+                _fightChanged = false;
+            }
+
+            if (campaign == _hosted && _sceneChanged)
+            {
+                campaign.Scene = _scene.ToSave is { Npcs.Count: > 0 } placed ? SceneFile.Save(placed) : null;
+                _sceneChanged = false;
             }
 
             _store.Save(campaign);
@@ -135,7 +181,7 @@ public sealed class FightSaver
             if (_failureLogged.Add(campaign))
             {
                 _log.Warning(
-                    $"Could not save the fight in campaign {campaign.CampaignId}: {failure.Message}. "
+                    $"Could not save the fight and NPCs in campaign {campaign.CampaignId}: {failure.Message}. "
                     + "The previous save has been kept and this will be tried again.");
             }
 

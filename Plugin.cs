@@ -31,7 +31,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WebSocketSessionTransport _relayTransport;
     private readonly SessionCoordinator _sessionCoordinator;
     private readonly HostingCampaign _hostingCampaign;
-    private readonly FightSaver _fightSaver;
+    private readonly CampaignSaver _campaignSaver;
     private readonly JoinFlowView _joinFlow;
     private readonly InitiativeTab _initiativeTab;
     private readonly CommandDispatcher _commandDispatcher;
@@ -76,7 +76,7 @@ public sealed class Plugin : IDalamudPlugin
                     : null,
                 ResolveRelink: claimed => CampaignRelink.Resolve(_hostingCampaign.Current, claimed),
                 LetReturningPlayersIn: () => _hostingCampaign.LetsReturningPlayersIn));
-        _fightSaver = new FightSaver(_campaignStore, _sessionCoordinator.Fight, campaignLog);
+        _campaignSaver = new CampaignSaver(_campaignStore, _sessionCoordinator.Fight, _sessionCoordinator.Scene, campaignLog);
         _panel = new PanelWindow(_configurationStore, _sessionCoordinator, _hostingCampaign, _fonts, log);
         _joinFlow = new JoinFlowView(
             _sessionCoordinator,
@@ -88,7 +88,7 @@ public sealed class Plugin : IDalamudPlugin
         _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
         _panel.Attach(
             new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
-            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _fightSaver, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
+            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _campaignSaver, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
             _initiativeTab,
             SettingsTabFor(characterName, pluginInterface.ConfigDirectory));
         _commandDispatcher = new CommandDispatcher(_panel.Toggle, OpenSettingsTab);
@@ -159,7 +159,7 @@ public sealed class Plugin : IDalamudPlugin
             _sessionCoordinator.EndSessionForTeardown(DateTimeOffset.UtcNow);
             _relayTransport.Dispose();
         });
-        _unwind.Push("unsaved fight", _fightSaver.SaveNow);
+        _unwind.Push("unsaved fight and scene", _campaignSaver.SaveNow);
 
         commandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
@@ -199,7 +199,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         GiveAlertsDue();
-        _fightSaver.Tick(framework.UpdateDelta);
+        _campaignSaver.Tick(framework.UpdateDelta);
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
         _initiativeTab.Follow();
         if (_sessionCoordinator.Host is { Phase: HostingPhase.Hosting, Code: { } acceptedCode })

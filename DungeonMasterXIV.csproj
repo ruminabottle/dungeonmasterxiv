@@ -68,6 +68,11 @@
     <None Update="Data/Fonts/*.ttf;Data/Fonts/*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Which names go with which monsters, which the game's own data does not say. tools/monster-names rebuilds it. -->
+  <ItemGroup>
+    <None Update="Data/Monsters/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- References the Dalamud-free half of the plugin. -->
   <ItemGroup>
     <ProjectReference Include="src/DungeonMasterXIV.Core/DungeonMasterXIV.Core.csproj" />
@@ -94,6 +99,19 @@
     </Reference>
     <Reference Include="FFXIVClientStructs">
       <HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- FFXIVClientStructs' characters use types from this. -->
+    <Reference Include="InteropGenerator.Runtime">
+      <HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lumina">
+      <HintPath>$(DalamudLibPath)Lumina.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lumina.Excel">
+      <HintPath>$(DalamudLibPath)Lumina.Excel.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Newtonsoft.Json">
