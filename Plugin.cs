@@ -147,6 +147,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Register(IDalamudPluginInterface pluginInterface, ICommandManager commandManager, IFramework framework)
     {
+        _unwind.Push("session warm-up", SessionWarmUp.Start(new SessionTransportLog(_log)).Stop);
+
         _unwind.Push("fonts", _fonts.Dispose);
 
         _windowSystem.AddWindow(_panel);
