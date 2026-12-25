@@ -47,7 +47,7 @@ internal sealed class PanelWindow : ThemedWindow
 
     private PluginSettings Settings => _configurationStore.Configuration.Settings;
 
-    /// <summary>The tab on show. Scene is only for a DM who is hosting; the choice is kept for when they next are.</summary>
+    /// <summary>The tab on show. Scene is only for a DM who is hosting.</summary>
     private PanelTab ShownTab =>
         Settings.SelectedTab == PanelTab.Scene && !_coordinator.InAHostedSession ? PanelTab.Session : Settings.SelectedTab;
 
@@ -143,6 +143,8 @@ internal sealed class PanelWindow : ThemedWindow
             return;
         }
 
+        // Recorded, so that starting the next session stays on Session, where its code is shown.
+        Select(ShownTab);
         switch (ShownTab)
         {
             case PanelTab.Chat:

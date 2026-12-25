@@ -14,7 +14,8 @@ namespace DungeonMasterXIV.Windows;
 /// <summary>A searchable list of the game's monsters, and a button that picks the one being targeted.</summary>
 internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, ConfigurationStore configuration, UiFonts fonts)
 {
-    private const int RowsShown = 6;
+    private const int MostRows = 6;
+    private const int FewestRows = 3;
 
     private string _typed = string.Empty;
 
@@ -35,8 +36,11 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
         _typed = string.Empty;
         _matches = null;
         _refusal = null;
+        _toTop = true;
         Picked = null;
     }
+
+    public void ForgetRefusal() => _refusal = null;
 
     public void Draw()
     {
@@ -76,7 +80,11 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
     private void DrawMatches()
     {
         var rowHeight = ImGui.GetTextLineHeightWithSpacing();
-        var size = new Vector2(0f, (RowsShown * rowHeight) + (2f * ImGui.GetStyle().WindowPadding.Y));
+
+        // Shorter in a small panel, to leave room for the two rows of buttons under it.
+        var room = ImGui.GetContentRegionAvail().Y - (3f * ImGui.GetFrameHeightWithSpacing());
+        var rows = Math.Clamp((int)(room / rowHeight), FewestRows, MostRows);
+        var size = new Vector2(0f, (rows * rowHeight) + (2f * ImGui.GetStyle().WindowPadding.Y));
         using var list = ImRaii.Child("##monsters", size, true);
         if (!list.Success)
         {
@@ -113,7 +121,7 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
             ImGui.SetCursorPosY(top + (i * rowHeight));
             var match = matches[i];
             var label = Label(matches, i);
-            if (ImGui.Selectable($"{label}##{i}", match == Picked))
+            if (ImGui.Selectable($"{label}##{i}", match.Name == Picked?.Name && match.Look.ModelId == Picked.Look.ModelId && match.Look.Scale == Picked.Look.Scale))
             {
                 Picked = match;
                 _pickedLabel = label;

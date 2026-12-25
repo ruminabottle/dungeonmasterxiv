@@ -24,6 +24,7 @@ public sealed unsafe class WorldNpcs : IDisposable
     private const float NameGoneAt = 30f;
 
     private static readonly TimeSpan DrawTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan SettledAfter = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan UnloadWait = TimeSpan.FromSeconds(2);
 
     private readonly IFramework _framework;
@@ -32,10 +33,16 @@ public sealed unsafe class WorldNpcs : IDisposable
 
     private readonly Dictionary<Guid, Actor> _actors = [];
 
+    /// <summary>Whether this game has the monster. Making one that it lacks could crash the game.</summary>
+    private readonly Func<MonsterLook, bool> _exists;
+
+    private bool _namesOff;
+
     private bool _disposed;
 
-    public WorldNpcs(IFramework framework, IGameGui gui, IPluginLog log)
+    public WorldNpcs(IFramework framework, IGameGui gui, Func<MonsterLook, bool> exists, IPluginLog log)
     {
+        _exists = exists;
         _framework = framework;
         _gui = gui;
         _log = log;
@@ -43,6 +50,9 @@ public sealed unsafe class WorldNpcs : IDisposable
 
     /// <summary>What to tell the user when this game version cannot show NPCs, or null while it can.</summary>
     public string? Problem { get; private set; }
+
+    /// <summary>Whether an NPC should be out here but could not be made.</summary>
+    public bool LeftOut(Guid id) => _actors.TryGetValue(id, out var actor) && actor.GaveUp;
 
     /// <summary>Makes the world match. Pass a null place to take every NPC away. Call it every tick, on the framework thread.</summary>
     public void Show(IReadOnlyList<SceneNpc> wanted, Place? here, TimeSpan elapsed)
@@ -67,7 +77,7 @@ public sealed unsafe class WorldNpcs : IDisposable
     /// <summary>Draws the names over the NPCs that are out. Call it while drawing the UI.</summary>
     public void DrawNames()
     {
-        if (Problem is not null || _disposed || _actors.Count == 0)
+        if (Problem is not null || _namesOff || _disposed || _actors.Count == 0)
         {
             return;
         }
@@ -78,7 +88,8 @@ public sealed unsafe class WorldNpcs : IDisposable
         }
         catch (Exception failure)
         {
-            SwitchOff(failure);
+            _namesOff = true;
+            _log.Error(failure, "Drawing NPC names failed, so names are off until the plugin is loaded again.");
         }
     }
 
@@ -154,6 +165,12 @@ public sealed unsafe class WorldNpcs : IDisposable
             }
         }
 
+        // All before any is made, since a new one can take over a deleted one's slot and address.
+        foreach (var actor in _actors.Values)
+        {
+            ForgetIfGone(actor);
+        }
+
         foreach (var npc in present.Values)
         {
             if (!_actors.TryGetValue(npc.Id, out var actor))
@@ -164,6 +181,23 @@ public sealed unsafe class WorldNpcs : IDisposable
 
             Update(actor, npc, elapsed);
         }
+    }
+
+    private void ForgetIfGone(Actor actor)
+    {
+        if (actor.Address == 0 || Find(actor) is not null)
+        {
+            return;
+        }
+
+        var manager = ClientObjectManager.Instance();
+        var held = manager is null ? null : manager->GetObjectByIndex(actor.Slot);
+        _log.Information(
+            "NPC in slot {Slot} is gone: made as monster {Made}, and the slot now holds {Held}.",
+            actor.Slot,
+            actor.BaseId,
+            held is null ? "nothing" : (nint)held == actor.Address ? $"monster {held->BaseId} at the same address" : "another");
+        actor.Address = 0;
     }
 
     private void Update(Actor actor, SceneNpc npc, TimeSpan elapsed)
@@ -195,6 +229,12 @@ public sealed unsafe class WorldNpcs : IDisposable
 
         Resize(actor, chara);
         Fade(actor, chara);
+
+        actor.Waited += elapsed;
+        if (actor.Waited > SettledAfter)
+        {
+            actor.Made = 1;
+        }
     }
 
     private void Make(Actor actor)
@@ -211,6 +251,13 @@ public sealed unsafe class WorldNpcs : IDisposable
             return;
         }
 
+        if (!_exists(actor.Npc.Look))
+        {
+            GiveUp(actor, "this game has no such monster");
+            return;
+        }
+
+        RequireNativeFunctions();
         actor.Made++;
         var manager = ClientObjectManager.Instance();
         var slot = manager is null ? NoSlot : manager->CreateBattleCharacter();
@@ -241,12 +288,27 @@ public sealed unsafe class WorldNpcs : IDisposable
         Pose(actor.Npc, chara);
     }
 
+    /// <summary>Checked before making anything, so that a patch cannot leave us able to make one but not remove it.</summary>
+    private static void RequireNativeFunctions()
+    {
+        if (ClientObjectManager.Addresses.CreateBattleCharacter.Value == 0
+            || ClientObjectManager.Addresses.GetObjectByIndex.Value == 0
+            || ClientObjectManager.Addresses.DeleteObjectByIndex.Value == 0
+            || CharacterSetupContainer.Addresses.SetupBNpc.Value == 0
+            || GameObject.Addresses.SetPosition.Value == 0
+            || GameObject.Addresses.SetRotation.Value == 0)
+        {
+            throw new InvalidOperationException("A game function that NPCs need was not found.");
+        }
+    }
+
     private void DrawWhenReady(Actor actor, Character* chara, TimeSpan elapsed)
     {
         if (chara->IsReadyToDraw())
         {
             chara->EnableDraw();
             actor.Drawn = true;
+            actor.Waited = TimeSpan.Zero;
             return;
         }
 

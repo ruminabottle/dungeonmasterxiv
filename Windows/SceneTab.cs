@@ -41,8 +41,10 @@ internal sealed class SceneTab
 
     private bool _removing;
 
-    /// <summary>Whether the add form is open, or null while nobody has chosen: open until there is an NPC.</summary>
-    private bool? _adding;
+    /// <summary>Whether the add form stays open. It is always open while there are no NPCs.</summary>
+    private bool _adding;
+
+    private bool _wasHosting;
 
     private bool _addHidden;
 
@@ -66,14 +68,16 @@ internal sealed class SceneTab
     /// <summary>Drops what belonged to a session that is over. Runs every tick, shown or not.</summary>
     public void Follow(bool hosting)
     {
-        if (!hosting && (_adding is not null || _open is not null || _addHidden || _picker.Picked is not null))
+        if (_wasHosting && !hosting)
         {
             Close();
-            _adding = null;
+            _adding = false;
             _addHidden = false;
             _addRefusal = null;
             _picker.Reset();
         }
+
+        _wasHosting = hosting;
     }
 
     public void Draw()
@@ -95,9 +99,15 @@ internal sealed class SceneTab
                 : null);
         DrawNotices(unavailable);
 
+        // Above the list, so that placing one does not move the buttons from under the mouse.
+        DrawAdding(here, unavailable);
+        ImGui.Dummy(new Vector2(0f, Metrics.Step));
+
         if (_scene.Npcs.Count == 0)
         {
-            EmptyState.Draw(_fonts, "No NPCs yet", "Pick a monster, stand where you want it, and place it.");
+            ImGui.PushStyleColor(ImGuiCol.Text, Palette.TextMuted);
+            ImGui.TextWrapped("No NPCs yet. Pick a monster, stand where you want it, and place it.");
+            ImGui.PopStyleColor();
         }
 
         // A copy, because the controls below change the list.
@@ -110,9 +120,6 @@ internal sealed class SceneTab
                 DrawEditor(npc, unavailable);
             }
         }
-
-        ImGui.Dummy(new Vector2(0f, Metrics.Step));
-        DrawAdding(here, unavailable);
     }
 
     private void DrawNotices(string? unavailable)
@@ -203,7 +210,8 @@ internal sealed class SceneTab
         var where = npc.Place == here ? null
             : npc.Place.Zone == here?.Zone ? $"another copy of {_place.ZoneName(npc.Place.Zone)}"
             : _place.ZoneName(npc.Place.Zone);
-        return string.Join(" · ", new[] { npc.Hidden ? "hidden" : null, where }.Where(part => !string.IsNullOrEmpty(part)));
+        var missing = _world.LeftOut(npc.Id) ? "couldn't be shown" : null;
+        return string.Join(" · ", new[] { npc.Hidden ? "hidden" : null, missing, where }.Where(part => !string.IsNullOrEmpty(part)));
     }
 
     private void DrawEditor(SceneNpc npc, string? unavailable)
@@ -338,14 +346,14 @@ internal sealed class SceneTab
 
     private void DrawAdding(Place? here, string? unavailable)
     {
-        var adding = _adding ?? _scene.Npcs.Count == 0;
-        if (!adding)
+        if (!_adding && _scene.Npcs.Count > 0)
         {
             if (ActionRow.Secondary("+ Add"))
             {
                 Close();
                 _adding = true;
                 _addRefusal = null;
+                _picker.ForgetRefusal();
             }
 
             return;
@@ -379,7 +387,7 @@ internal sealed class SceneTab
 
     private void Place(Place? here)
     {
-        // Set even when it was already open by itself, so that placing the first one does not close it.
+        // Placing the first one would otherwise close the form.
         _adding = true;
         var added = here is not null && _place.Standing is { } standing && _picker.Picked is { } picked
             ? _scene.Add(new SceneNpc(

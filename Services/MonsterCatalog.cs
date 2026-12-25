@@ -89,6 +89,14 @@ public sealed partial class MonsterCatalog
     /// <remarks>The name is empty when the game has none fit to show.</remarks>
     public MonsterEntry? Find(uint baseId, uint nameId) => Read(new Sheets(_data), baseId, nameId);
 
+    /// <summary>Whether this game has the monster as it was saved or sent. An update can change or remove one.</summary>
+    public bool Has(MonsterLook look)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+
+        return Find(look.BaseId, look.NameId)?.Look.ModelId == look.ModelId;
+    }
+
     /// <summary>Adds a monster the DM has just used by targeting it.</summary>
     public void Add(MonsterEntry entry)
     {
@@ -149,20 +157,22 @@ public sealed partial class MonsterCatalog
         }
     }
 
-    /// <summary>One entry for each name and body, since the game repeats a monster for every place it fights in.</summary>
+    /// <summary>One entry for each name, body and rough size, since the game repeats a monster for every place it fights in.</summary>
     private static MonsterEntry[] InOrder(IEnumerable<MonsterEntry> entries) =>
     [
         .. entries
             .Where(entry => entry.Name.Length > 0)
-            .DistinctBy(entry => (entry.Look.ModelId, entry.Name.ToUpperInvariant()))
+            .DistinctBy(entry => (entry.Look.ModelId, MathF.Round(entry.Look.Scale, 1), entry.Name.ToUpperInvariant()))
             .OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(entry => entry.Look.ModelId),
+            .ThenBy(entry => entry.Look.ModelId)
+            .ThenBy(entry => entry.Look.Scale),
     ];
 
     private static MonsterEntry? Read(Sheets sheets, uint baseId, uint nameId)
     {
         if (baseId == 0
             || !sheets.Bodies.TryGetRow(baseId, out var body)
+            || !sheets.Names.TryGetRow(nameId, out var row)
             || !sheets.Models.TryGetRow(body.ModelChara.RowId, out var model)
             || model.RowId == 0
             || model.Type is not (Demihuman or Monster))
@@ -170,7 +180,7 @@ public sealed partial class MonsterCatalog
             return null;
         }
 
-        var name = sheets.Names.TryGetRow(nameId, out var row) ? Shown(row.Singular.ExtractText(), sheets.English) : string.Empty;
+        var name = Shown(row.Singular.ExtractText(), sheets.English);
         return new MonsterEntry(name, new MonsterLook(baseId, nameId, (int)model.RowId, body.Scale > 0f ? body.Scale : 1f));
     }
 

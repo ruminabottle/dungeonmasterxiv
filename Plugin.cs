@@ -8,6 +8,7 @@ using DungeonMasterXIV.Campaigns;
 using DungeonMasterXIV.Data;
 using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Net;
+using DungeonMasterXIV.Scenes;
 using DungeonMasterXIV.Services;
 using DungeonMasterXIV.Transport;
 using DungeonMasterXIV.Windows;
@@ -93,12 +94,12 @@ public sealed class Plugin : IDalamudPlugin
             () => _configurationStore.Configuration.Settings.Relink,
             SessionEndChoiceFor(pluginInterface.ConfigDirectory));
         _place = new GamePlace(objects, targets, clientState, condition, data, log);
-        _worldNpcs = new WorldNpcs(framework, gameGui, log);
         var monsters = new MonsterCatalog(
             data,
             Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Data", "Monsters", "monsters.csv"),
             _configurationStore.Configuration.Settings.KnownMonsters,
             log);
+        _worldNpcs = new WorldNpcs(framework, gameGui, monsters.Has, log);
         _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs);
         var audience = new AudienceChoice();
         _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
@@ -198,6 +199,9 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += _worldNpcs.DrawNames;
         _unwind.Push("NPC names", () => pluginInterface.UiBuilder.Draw -= _worldNpcs.DrawNames);
 
+        framework.Update += ShowNpcs;
+        _unwind.Push("NPC update handler", () => framework.Update -= ShowNpcs);
+
         framework.Update += OnFrameworkUpdate;
         _unwind.Push("framework update handler", () => framework.Update -= OnFrameworkUpdate);
     }
@@ -230,17 +234,22 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         RememberWhoWeAre();
-        ShowNpcs(framework.UpdateDelta);
+        _sceneTab.Follow(_sessionCoordinator.InAHostedSession);
     }
 
-    private void ShowNpcs(TimeSpan elapsed)
+    /// <summary>Has a tick of its own, so that a failure elsewhere in the plugin never leaves NPCs out in a duty or cutscene.</summary>
+    private void ShowNpcs(IFramework framework)
     {
-        var hosting = _sessionCoordinator.InAHostedSession;
-        _sceneTab.Follow(hosting);
-
         var npcs = _sessionCoordinator.Scene.Npcs;
-        var here = hosting && npcs.Count > 0 && _place.Blocked is null ? _place.Current : null;
-        _worldNpcs.Show(npcs, here, elapsed);
+        Place? here = null;
+        try
+        {
+            here = _sessionCoordinator.InAHostedSession && npcs.Count > 0 && _place.Blocked is null ? _place.Current : null;
+        }
+        finally
+        {
+            _worldNpcs.Show(npcs, here, framework.UpdateDelta);
+        }
     }
 
     // Heard even when switched off, so that switching it on does not bring up what has passed.
