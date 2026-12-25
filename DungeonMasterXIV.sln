@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DungeonMasterXIV.Release", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DungeonMasterXIV.Release.Tests", "tools\DungeonMasterXIV.Release.Tests\DungeonMasterXIV.Release.Tests.csproj", "{31CAF71F-EE0F-48FF-9D63-E2B26A8B0611}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DungeonMasterXIV.StandInDm", "tools\DungeonMasterXIV.StandInDm\DungeonMasterXIV.StandInDm.csproj", "{39B62908-A1A0-4808-A8C0-C214CBF55782}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -117,6 +119,18 @@ Global
 		{31CAF71F-EE0F-48FF-9D63-E2B26A8B0611}.Release|x64.Build.0 = Release|Any CPU
 		{31CAF71F-EE0F-48FF-9D63-E2B26A8B0611}.Release|x86.ActiveCfg = Release|Any CPU
 		{31CAF71F-EE0F-48FF-9D63-E2B26A8B0611}.Release|x86.Build.0 = Release|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Debug|x64.Build.0 = Debug|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Debug|x86.Build.0 = Debug|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Release|Any CPU.Build.0 = Release|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Release|x64.ActiveCfg = Release|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Release|x64.Build.0 = Release|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Release|x86.ActiveCfg = Release|Any CPU
+		{39B62908-A1A0-4808-A8C0-C214CBF55782}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -128,5 +142,6 @@ Global
 		{8C505560-3F14-46D0-941B-9B9114B16A35} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{2AFA8EE8-E492-4E84-B0AF-BF51F1A8C004} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{31CAF71F-EE0F-48FF-9D63-E2B26A8B0611} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{39B62908-A1A0-4808-A8C0-C214CBF55782} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 	EndGlobalSection
 EndGlobal

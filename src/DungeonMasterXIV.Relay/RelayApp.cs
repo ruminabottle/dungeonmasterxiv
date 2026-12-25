@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Security;
 using DungeonMasterXIV.Relay.Diagnostics;
 using DungeonMasterXIV.Relay.Sessions;
@@ -24,6 +25,18 @@ public static class RelayApp
         builder.Logging.AddSimpleConsole(console => console.SingleLine = true);
 
         builder.WebHost.ConfigureKestrel(kestrel =>
+        {
+            if (options.LoopbackOnly)
+            {
+                if (options.UseTls)
+                {
+                    throw new InvalidOperationException("A relay for this machine only does not serve TLS.");
+                }
+
+                kestrel.Listen(IPAddress.Loopback, options.Port);
+                return;
+            }
+
             kestrel.ListenAnyIP(options.Port, listen =>
             {
                 if (!options.UseTls)
@@ -64,7 +77,8 @@ public static class RelayApp
                         ApplicationProtocols = [SslApplicationProtocol.Http2, SslApplicationProtocol.Http11],
                     }),
                 });
-            }));
+            });
+        });
 
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton<SessionRegistry>();
