@@ -5,7 +5,7 @@ using System.Linq;
 namespace DungeonMasterXIV.Encounters;
 
 /// <summary>A fight and its rules, run only by the DM's client. Each operation says whether it changed anything.</summary>
-public sealed class Fight
+public sealed class Fight : IReadOnlyFight
 {
     public const int MaxCombatants = 50;
 
@@ -39,6 +39,7 @@ public sealed class Fight
         TurnId = state.TurnId;
         Shown = state.Shown;
         Combatants = [.. _order.All];
+        NextId = WhoIsNext();
     }
 
     public FightPhase Phase { get; private set; }
@@ -52,6 +53,9 @@ public sealed class Fight
     /// <summary>Whose turn it is, or null when nobody can act.</summary>
     public Guid? ActingId { get; private set; }
 
+    /// <summary>Who acts after this turn, hidden or not, or null when nobody can. Null during setup.</summary>
+    public Guid? NextId { get; private set; }
+
     public Guid TurnId { get; private set; }
 
     public ShownTurn? Shown { get; private set; }
@@ -61,11 +65,18 @@ public sealed class Fight
 
     public bool CanGoBack => _history.Any(CanReturnTo);
 
+    /// <summary>Whose turn Back returns to, who may have been removed since; null when it can go nowhere.</summary>
+    public Guid? BackToId => _history.Latest(CanReturnTo)?.ActingId;
+
     internal FightState State =>
         new(Phase, Round, Combatants, ActingId, TurnId, Shown, ComingIn, [.. _removedSeats]);
 
     /// <summary>Whether the DM took this player out during setup, so that rejoining does not add them again.</summary>
     public bool WasRemoved(string seat) => _removedSeats.Contains(seat);
+
+    /// <summary>Whether this player counts as in already: with their own character, or one the DM handed them.</summary>
+    public bool PlaysACharacter(string seat) => HasCharacterOf(seat)
+        || _order.All.Any(combatant => combatant.CharacterOf is not null && combatant.OwnerSeat == seat);
 
     public bool AddPlayer(string seat, string name)
     {
@@ -318,10 +329,6 @@ public sealed class Fight
 
     private bool HasRoomFor(int count) => _order.All.Count + count <= MaxCombatants;
 
-    // The DM can hand someone's character to the new seat they returned with.
-    private bool PlaysACharacter(string seat) => HasCharacterOf(seat)
-        || _order.All.Any(combatant => combatant.CharacterOf is not null && combatant.OwnerSeat == seat);
-
     private bool HasCharacterOf(string seat) => _order.All.Any(combatant => combatant.CharacterOf == seat);
 
     private Guid Add(string name, Func<Combatant, Combatant> describe)
@@ -341,7 +348,8 @@ public sealed class Fight
 
     private bool ChangeNumber(Combatant combatant, int? number, bool setByDm)
     {
-        if (combatant.Number == number && combatant.SetByDm == setByDm)
+        // A roll the DM sets to the same number is still a roll.
+        if (combatant.Number == number)
         {
             return false;
         }
@@ -353,7 +361,7 @@ public sealed class Fight
             SetByDm = setByDm,
         };
 
-        if (combatant.Deferring || combatant.Number == number)
+        if (combatant.Deferring)
         {
             _order.Replace(changed);
             return Commit();
@@ -400,6 +408,7 @@ public sealed class Fight
             return;
         }
 
+        _order.PassOverDefeated(next);
         _order.Begin(next, _order.ComingIn.Contains(next.Id) ? PlaceFor(next, place) : _order.EndOfOrder);
         BeginTurn(next.Id);
     }
@@ -455,8 +464,12 @@ public sealed class Fight
         CombatantNames.Settle(_order, cameIntoSight ?? [], Shown);
         UpdateShown(revealed);
         Combatants = [.. _order.All];
+        NextId = WhoIsNext();
         return true;
     }
+
+    private Guid? WhoIsNext() =>
+        Phase == FightPhase.Running ? TurnOrder.NextOf(_order.All, _order.ComingIn) : null;
 
     private void UpdateShown(Guid? revealed)
     {

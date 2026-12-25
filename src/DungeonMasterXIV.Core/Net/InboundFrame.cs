@@ -41,7 +41,11 @@ internal readonly record struct InboundFrame(
 
         if (envelope.Type == WireMessageType.SessionPayload)
         {
-            InboundApplication.ApplyContent(envelope, sessionKey ?? handlers.HostAuthored.OpenWith, handlers.HostAuthored.OnContent, log);
+            // Until the host proves itself, anyone could be sending its old payloads again. It sends all that matters after its answer.
+            if (!Attempt.AwaitingProof)
+            {
+                InboundApplication.ApplyContent(envelope, sessionKey ?? handlers.HostAuthored.OpenWith, handlers.HostAuthored.OnContent, log);
+            }
 
             MemberContentReader.Apply(envelope, handlers, log);
             return true;

@@ -50,7 +50,6 @@ internal sealed class SessionWiring
         Stream = new HostStream(Resources.Recording, Roster, Admissions.Audience);
         Fight = new HostFight(
             Admissions.Audience,
-            Admissions.Drops,
             Stream,
             new FightBroadcast(Roster, Admissions.Audience),
             capabilities.DiceSource,

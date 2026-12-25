@@ -36,16 +36,9 @@ public sealed class BackUndoesAWrongDefeatTests
         Assert.Equal(goblinsTurn, fight.TurnId);
         Assert.DoesNotContain(fight.Combatants, combatant => combatant.Defeated);
 
-        List<(int Round, string Acting)> turns = [];
-        for (var turn = 0; turn < 7; turn++)
-        {
-            turns.Add((fight.Round, Acting(fight)));
-            fight.Next();
-        }
-
         Assert.Equal(
             [(1, "Goblin"), (1, "Wolf"), (1, "Eli"), (2, "Wolf"), (2, "Goblin"), (2, "Eli"), (2, "Mara")],
-            turns);
+            Turns(fight, 7));
 
         // A defeat already undone by hand is not the click that Back undoes.
         Assert.Equal("Wolf", Acting(fight));
@@ -55,6 +48,25 @@ public sealed class BackUndoesAWrongDefeatTests
         fight.SetDefeated(wolf, true);
         Assert.True(fight.Back());
         Assert.Equal((2, "Mara"), (fight.Round, Acting(fight)));
+
+        // Wolf comes back after their place has passed and waits. Eli's defeat is undone in time.
+        fight.Next();
+        fight.SetDefeated(wolf, false);
+        fight.SetDefeated(IdOf(fight, "Eli"), true);
+        fight.SetDefeated(IdOf(fight, "Eli"), false);
+        Assert.Equal([(3, "Goblin"), (3, "Eli"), (3, "Mara"), (4, "Wolf")], Turns(fight, 4));
+    }
+
+    private static List<(int Round, string Acting)> Turns(Fight fight, int count)
+    {
+        List<(int Round, string Acting)> turns = [];
+        for (var turn = 0; turn < count; turn++)
+        {
+            turns.Add((fight.Round, Acting(fight)));
+            fight.Next();
+        }
+
+        return turns;
     }
 
     private static Guid IdOf(Fight fight, string name) =>

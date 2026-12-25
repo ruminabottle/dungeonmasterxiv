@@ -84,7 +84,8 @@ state of any kind (product-overview D-2).
   state.
 - A session may have an **Assistant** co-DM. An Assistant can run combat, roll for DM-controlled
   combatants and reveal hidden rolls, but **cannot end the session, admit or remove participants, or
-  approve a relink**. An Assistant runs the table; only the DM controls who is at it.
+  approve a relink**. An Assistant runs the table; only the DM controls who is at it. Their rights in
+  combat are not built yet: until they are, an Assistant sees an encounter as a player does.
 
 **Acceptance criteria**
 - **A-1.2** A player entering the code causes the DM to see a prompt identifying the requester by
@@ -129,6 +130,8 @@ encrypted.**
   session is live, its cadence, and roughly how much is happening.
 - So **the relay routes a connection into a session's traffic only after the DM accepts.** Filtering
   at the client is the failure, and encryption does not substitute for not sending.
+- **A member's payload goes to the host and to nobody else.** No client needs another member's, and a
+  modified one could send copies back to the host or on to the others, who could not tell them from new.
 - After denial the connection is closed, not left open doing nothing.
 - A refused player who got silence could not tell refusal from a broken relay, a wrong code, or a DM
   who has not looked yet. That is the ambiguity R-1.8 forbids.
@@ -151,6 +154,7 @@ when it ends.** "It didn't work" is not an answer a person can act on.
 | Reaching the relay | short, seconds | The relay could not be reached, distinct from the next two (R-1.8) |
 | Looking up the session code | short, seconds | That code is not an active session. Not "denied", not "failed" |
 | Waiting for the DM to answer | the window R-1.3l sets | The request lapsed. The DM never answered and may be mid-encounter. You can ask again |
+| The DM ends the session before answering | at once | The session ended before the DM answered |
 | Host loss mid-session | the grace window R-1.4 sets | The session ended |
 | DM closes the session deliberately | the closing window R-1.3g sets | The session ended |
 
@@ -162,6 +166,8 @@ when it ends.** "It didn't work" is not an answer a person can act on.
 - **Lapsing is not denial** and is never reported as it. A busy DM refused nothing.
 - **Ending the session lapses every request still waiting**, so nobody waits on a DM who has gone. A
   waiting client that hears nothing lapses by itself ten seconds after the window, never before it.
+  On the wire it is an ordinary lapse. The client tells it apart by its timing: one that comes more than
+  ten seconds before the window is up means the session ended.
 - Re-requesting after a lapse is always available, and **the player reuses the session code they
   already have.** A lapse costs them nothing but the wait.
 
@@ -201,6 +207,8 @@ when it ends.** "It didn't work" is not an answer a person can act on.
   admits people they arranged to play with; a returning player is recognised by their stored
   participant ID (R-1.5f) or by the DM (R-1.5e), never by a name match.
 - **Two requesters may send the same display name.** The prompt stays unambiguous when they do.
+- **The prompt says when someone at the table already has the name** ("Someone called Mara is already
+  here."), unless the DM can let the requester back in as that returning player.
 - **Refused and absent never render the same.** "Did not give a name" invites suspicion; "the name was
   rejected" invites a question. A name a person gave and the rules refused is never reported as a name
   not given, to the DM or anyone.
@@ -356,6 +364,9 @@ language a person speaks** (product-overview D-8).
    pre-filled default. FFXIV allows a forename and a surname of 2 to 15 characters each and at most 20
    characters in all, the space included, so 32 accepts every character name with room for longer
    aliases. If the game's maximum ever rises past 32, the number rises and the rule does not change.
+   - **A name also has a safety bound of 256 bytes in UTF-8,** which no ordinary name reaches in any
+     script. One visible character can carry any number of combining marks, and an unbounded pile of them
+     can break the session for everyone. A name over it is refused visibly, like any over-long name.
 4. **Legitimate names are accepted.** Diacritics and combining marks, including decomposed forms, are
    ordinary. An allowlist that admits nothing refuses every hostile input and looks perfect, so this
    half fails silently.
@@ -378,8 +389,9 @@ language a person speaks** (product-overview D-8).
 - **A refusal is visible, and nothing alters the user's name silently.** Refusing loudly beats
   truncating silently. This binds every layer that can discard what the user typed: a field that
   silently stops accepting keystrokes fails as surely as a silent truncation. Either blocking input or
-  refusing at parse is fine, provided the outcome is visible. Combining marks are unbounded, so no
-  buffer size is provably safe; the only conforming answer is to tell the user.
+  refusing at parse is fine, provided the outcome is visible. Combining marks are unbounded, so an
+  input can reach the safety bound before the visible one; the only conforming answer is to tell the
+  user.
 
 **Acceptance criteria**
 - **A-1.2i** The check **accepts** each of these, each a separate failure: `Y'shtola Rhul`
@@ -395,7 +407,8 @@ language a person speaks** (product-overview D-8).
 - **A-1.2s** Two names of the same perceived length are treated the same way whatever their script. A
   build accepting a Latin name at the limit and refusing a Japanese, Korean, Arabic or combining-mark
   name of the same perceived length fails. Only a length-matched pair exposes this; a short non-Latin
-  name passes any code-unit limit.
+  name passes any code-unit limit. The one exception is a name over the 256-byte safety bound (item 3),
+  which is refused in every script.
 - **A-1.2t** The longest name FFXIV itself permits (20 characters, the space included, for example a
   15-character forename and a 4-character surname) is accepted, pre-filled and unedited.
 - **A-1.2u** The length boundary is exercised with a **non-ASCII** name. A boundary built from a
@@ -489,11 +502,13 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
 - **Every client redials on its own** after its connection drops, with growing waits, for as long as
   its window runs (the grace window for the host, the seat window for a player), keeping its keys.
 - **The first ten seconds of any drop show nothing**: the client's own link, or a player hearing the
-  host is away. After that, one line says who is reconnecting and how long is left. On return the line
+  host is away. After that, one line says who is reconnecting and how long is left. When it is the host,
+  it adds that they may come back with a new code, as they do after a crash. On return the line
   disappears, with no "reconnected" notice, so flapping produces no stream of messages.
 - **Messages sent while the path is down wait on the sender's machine** and go out in order when it
   returns. After the silent window the message box is disabled until then. If the window runs out,
-  waiting messages are dropped and the end message says how many were not delivered.
+  waiting messages, rolls and fight requests are dropped, and the end message says how many were not
+  delivered.
 - **When the session ends**, the end message says the DM can resume the campaign. It states how the
   product works; it is not a warning (R-1.7).
 
@@ -523,7 +538,8 @@ Grace, then a clean end. Not an instant kick, and not an indefinite freeze.
 - **What a host can learn.** A host that holds none of the player's IDs learns nothing. A host checks only
   the campaign it is running. A modified one could also check the IDs of its other campaigns, or ones
   another DM gave it, and so tell that the same player is in both.
-- An older plugin sends the ID itself, and the host still accepts it.
+- An older plugin sends the ID itself, and the host still accepts it. The other way round does not work:
+  a host whose plugin is older than these proofs cannot recognise a newer player, who joins as new.
 - A build that has never delivered relink, and offers no control claiming it, claims nothing by
   shipping without it (product-overview D-18). That does not make the criteria below met.
 
@@ -558,6 +574,12 @@ Two questions, two mechanisms (product-overview D-17):
   expired and the ordinary join applies. A public key used as a bearer token is a value that travels,
   and a value that travels is not a secret (product-overview D-11). The construction is an engineering
   choice. Only one client can prove possession, so "two clients claim the same key" cannot arise.
+- **The host proves itself too.** Anyone can take a code that has come free, so the resume also carries
+  random bytes, sealed, and the host seals the same bytes into its answer. Until that answer arrives
+  the player ignores all session content, asks again every five seconds, and is still reconnecting;
+  the seat clock runs as usual. A refusal, a lapse or an answer naming another host is not proven, so
+  whoever holds the code can still end the wait; the player keeps their log. The host says it can do this, sealed, when it admits the
+  player. One that has not (v0.1.12 and older) is believed as before.
 - **A relink supersedes a stale seat; it never sits alongside one.** A relink under a new key clears
   any seat still held for that player. The harm being prevented is a player **locked out by their own
   ghost**, as in Foundry VTT's defect foundryvtt#13161 (a disconnected user "active" and unable to
@@ -592,6 +614,8 @@ Two questions, two mechanisms (product-overview D-17):
   after the window fails. The window must be settable for this to be testable.
 - **A-1.21** A client presenting a different key relinks at any time, however soon it returns.
 - **A-1.22** A client that presents the public key but cannot prove possession does **not** resume.
+- **A-1.22a** Someone who takes a free code and answers a resume with the host's public key and its old
+  frames changes nothing on the player's screen, and the player's seat expires as if nobody answered.
 - **A-1.23** The reconnect window is changeable without a protocol decision. A value changeable only by
   altering the wire format fails.
 - **A-1.24** A player whose seat clock would have expired during a host outage still resumes on
@@ -883,7 +907,7 @@ recognises them instead, at the admission prompt.**
 - **A clean end saves too**, so ending a session normally never loses the last changes.
 - **An encounter is saved as it stands and resumes as it stands**: its combatants, order, current turn,
   round and HP. Saving never ends or discards an encounter; ending one stays explicit (initiative
-  R-3.1).
+  R-3.1). The earlier turns that Back returns to are not saved (initiative R-3.11).
 - **An interrupted write never costs the last good save.** A crash during a write leaves the previous
   save readable.
 

@@ -123,7 +123,7 @@ public sealed class FightSaver
         {
             if (campaign == _hosted)
             {
-                campaign.Fight = _fight.Current is { } current ? FightFile.Save(current) : null;
+                campaign.Fight = _fight.ToSave is { } current ? FightFile.Save(current) : null;
             }
 
             _store.Save(campaign);

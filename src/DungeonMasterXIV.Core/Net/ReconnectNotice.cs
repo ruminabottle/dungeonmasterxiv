@@ -25,7 +25,8 @@ public static class ReconnectNotice
 
         return hosting
             ? $"Reconnecting to the relay… the session ends in {Clock(grace.Remaining)} if it doesn't come back."
-            : $"The DM is reconnecting… the session ends in {Clock(grace.Remaining)} if they don't come back.";
+            : $"The DM is reconnecting… the session ends in {Clock(grace.Remaining)} if they don't come back. "
+                + "They may come back with a new code, so ask them if it takes long.";
     }
 
     private static string Clock(TimeSpan remaining) =>

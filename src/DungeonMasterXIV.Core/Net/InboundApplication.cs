@@ -71,7 +71,7 @@ internal static class InboundApplication
         AdmissionOutcome outcome,
         JoinAttempt attempt,
         SessionKeyExchange? keys,
-        Guid? participantId) =>
+        JoinDetails? welcome) =>
         outcome.Match(
             onAccepted: hostPublicKey =>
             {
@@ -98,13 +98,17 @@ internal static class InboundApplication
 
                 if (attempt.Phase == JoinPhase.Admitted && attempt.Resuming)
                 {
-                    attempt.ResumeConfirmed();
-                    return sessionKey;
+                    return attempt.TryConfirmResume(welcome?.Challenge) ? sessionKey : null;
                 }
 
                 attempt.Admitted();
 
-                if (participantId is { } told)
+                if (welcome?.ProvesResumes == true)
+                {
+                    attempt.HostWillProveResumes();
+                }
+
+                if (Guid.TryParseExact(welcome?.ParticipantId, "D", out var told))
                 {
                     attempt.ToldItIsParticipant(told);
                 }

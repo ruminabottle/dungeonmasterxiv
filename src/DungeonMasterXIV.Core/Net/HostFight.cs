@@ -10,32 +10,33 @@ namespace DungeonMasterXIV.Net;
 public sealed class HostFight
 {
     private readonly SessionAudience _audience;
-    private readonly MemberDrops _drops;
     private readonly HostStream _stream;
     private readonly FightBroadcast _broadcast;
     private readonly IDieRoller _dice;
     private readonly Func<bool> _hosting;
     // By the seat whose character it was rolled for. Monsters keep the bonus the DM gave them.
     private readonly Dictionary<string, int> _lastBonuses = new(StringComparer.Ordinal);
+    private Fight? _fight;
+    private int? _restoredAt;
 
     internal HostFight(
         SessionAudience audience,
-        MemberDrops drops,
         HostStream stream,
         FightBroadcast broadcast,
         IDieRoller dice,
         Func<bool> hosting)
     {
         _audience = audience;
-        _drops = drops;
         _stream = stream;
         _broadcast = broadcast;
         _dice = dice;
         _hosting = hosting;
     }
 
-    /// <summary>The fight, or null when there is none. For reading only: change it through this class.</summary>
-    public Fight? Current { get; private set; }
+    /// <summary>The fight, or null when there is none. Change it through this class.</summary>
+    public IReadOnlyFight? Current => _fight;
+
+    internal Fight? ToSave => _fight;
 
     /// <summary>Rises with every change to the fight, but not when the session ends and the fight is let go.</summary>
     public int Revision { get; private set; }
@@ -46,7 +47,7 @@ public sealed class HostFight
     /// <summary>Starts setting up a fight with everyone at the table, unless there already is one.</summary>
     public bool New()
     {
-        if (Current is not null || !_hosting())
+        if (_fight is not null || !_hosting())
         {
             return false;
         }
@@ -57,7 +58,7 @@ public sealed class HostFight
             Add(fight, peer);
         }
 
-        Current = fight;
+        _fight = fight;
         return Changed();
     }
 
@@ -71,18 +72,23 @@ public sealed class HostFight
             return false;
         }
 
-        Current = fight;
-        return Changed();
+        _fight = fight;
+        Changed();
+        _restoredAt = Revision;
+        return true;
     }
+
+    /// <summary>True from when a running fight is put back until the first change to it.</summary>
+    public bool JustRestored => _fight is { Phase: FightPhase.Running } && _restoredAt == Revision;
 
     public bool End()
     {
-        if (Current is null)
+        if (_fight is null)
         {
             return false;
         }
 
-        Current = null;
+        _fight = null;
         return Changed();
     }
 
@@ -132,39 +138,36 @@ public sealed class HostFight
     public AdmittedPeer? MemberIn(string seat) =>
         _audience.Recipients.FirstOrDefault(peer => SeatKey.For(peer) == seat);
 
-    public bool IsConnected(string seat) =>
-        MemberIn(seat) is { } peer && _drops.WhenDropped(peer.PeerCode) is null;
-
     /// <summary>Adds someone just admitted while the fight is being set up, and always sends them their view.</summary>
     internal void Joined(AdmittedPeer peer)
     {
         _broadcast.Forget(peer.PeerCode);
-        if (Current is not { Phase: FightPhase.Setup } fight
+        if (_fight is not { Phase: FightPhase.Setup } fight
             || fight.WasRemoved(SeatKey.For(peer))
             || !AddPlayer(peer))
         {
-            _broadcast.Publish(Current);
+            _broadcast.Publish(_fight);
         }
     }
 
     internal void Resumed(PeerCode peer)
     {
         _broadcast.Forget(peer);
-        _broadcast.Publish(Current);
+        _broadcast.Publish(_fight);
     }
 
     /// <summary>Sends every view again, because those sent as the host's link dropped may be lost.</summary>
     internal void LinkRestored()
     {
         _broadcast.ForgetAll();
-        _broadcast.Publish(Current);
+        _broadcast.Publish(_fight);
     }
 
     /// <summary>Carries out a player's request, or does nothing at all if they may not make it.</summary>
     internal void Receive(PeerCode sender, FightRequest request, DateTimeOffset now)
     {
         if (_audience.Find(sender) is not { } peer
-            || Current?.Combatants.FirstOrDefault(c => c.Id == request.CombatantId) is not { } combatant
+            || _fight?.Combatants.FirstOrDefault(c => c.Id == request.CombatantId) is not { } combatant
             || combatant.OwnerSeat != SeatKey.For(peer))
         {
             return;
@@ -194,7 +197,7 @@ public sealed class HostFight
     internal void Clear()
     {
         LettingGo?.Invoke();
-        Current = null;
+        _fight = null;
         _lastBonuses.Clear();
         _broadcast.ForgetAll();
     }
@@ -232,12 +235,12 @@ public sealed class HostFight
     private static bool Add(Fight fight, AdmittedPeer peer) =>
         fight.AddPlayer(SeatKey.For(peer), peer.DisplayName.Value);
 
-    private bool Change(Func<Fight, bool> operation) => Current is { } fight && operation(fight) && Changed();
+    private bool Change(Func<Fight, bool> operation) => _fight is { } fight && operation(fight) && Changed();
 
     private bool Changed()
     {
         Revision++;
-        _broadcast.Publish(Current);
+        _broadcast.Publish(_fight);
         return true;
     }
 }

@@ -23,7 +23,7 @@ public static class PlayerFightView
         if (fight.Shown is not { } shown)
         {
             var waiting = InSight(fight);
-            var first = NextOf(waiting.Select(combatant => combatant with { HasGone = false }), fight.ComingIn);
+            var first = TurnOrder.NextOf(waiting.Select(combatant => combatant with { HasGone = false }), fight.ComingIn);
             return new FightView(FightViewPhase.Running, 1, null, null, first, Rows(waiting, seat));
         }
 
@@ -32,26 +32,13 @@ public static class PlayerFightView
         var seen = shown.Combatants
             .Where(c => c.Id == shown.ActingId || character is null || c.CharacterOf != character)
             .ToList();
-        var next = NextOf(seen, fight.ComingIn.Where(id => id != shown.ActingId));
+        var next = TurnOrder.NextOf(seen, fight.ComingIn.Where(id => id != shown.ActingId));
         return new FightView(
             FightViewPhase.Running, shown.Round, shown.TurnId, shown.ActingId, next, Rows(seen, seat));
     }
 
     private static List<Combatant> InSight(Fight fight) =>
         [.. fight.Combatants.Where(combatant => !combatant.Hidden)];
-
-    private static Guid? NextOf(IEnumerable<Combatant> combatants, IEnumerable<Guid> comingIn)
-    {
-        var order = new TurnOrder(combatants, comingIn);
-        var next = order.UpNext();
-        if (next is null)
-        {
-            order.StartRound();
-            next = order.UpNext();
-        }
-
-        return next?.Id;
-    }
 
     private static List<FightViewRow> Rows(IEnumerable<Combatant> combatants, string seat) =>
         [.. combatants.Select(combatant => new FightViewRow(

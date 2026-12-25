@@ -28,7 +28,7 @@ internal sealed record PastTurn(
 /// <summary>The last 50 turns taken, oldest first.</summary>
 internal sealed class FightHistory
 {
-    private const int Capacity = 50;
+    public const int Capacity = 50;
 
     private readonly List<PastTurn> _turns = [];
 
@@ -43,6 +43,8 @@ internal sealed class FightHistory
     }
 
     public bool Any(Func<PastTurn, bool> canReturnTo) => _turns.Any(canReturnTo);
+
+    public PastTurn? Latest(Func<PastTurn, bool> canReturnTo) => _turns.FindLast(turn => canReturnTo(turn));
 
     /// <summary>Takes the latest turn that can be returned to, dropping the later ones it passes over.</summary>
     public PastTurn? TakeLatest(Func<PastTurn, bool> canReturnTo)

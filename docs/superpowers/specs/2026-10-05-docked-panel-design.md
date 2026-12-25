@@ -35,8 +35,8 @@ A fourth issue is not a bug but scolds the user: pressing Send on an empty box s
   - **Chat:** the stream and the message box;
   - **Session:** everything about hosting and joining;
   - **Settings:** today's settings sections, unchanged.
-- **A button exists only for a tab that exists.** Initiative, when it ships, adds a tab and its
-  button.
+- **A button exists only for a tab that exists.** Initiative adds a tab, and its button below Session
+  (`2026-12-24-initiative-design.md`).
 - **Collapsing.** ◂ at the bottom of the rail collapses the panel to the rail alone, and ▸ restores
   it. A collapsed panel takes no more room than the rail. Its title bar is hidden, and a small grip
   at the top drags it. The panel keeps its top-left corner when it collapses or expands.

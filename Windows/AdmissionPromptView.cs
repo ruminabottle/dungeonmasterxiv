@@ -36,6 +36,14 @@ internal sealed class AdmissionPromptView
             using var id = ImRaii.PushId(request.PeerCode.Value);
 
             ImGui.TextWrapped(AdmissionPrompt.Headline(request));
+
+            // Someone the DM can let back into their own seat is the one already here.
+            if (!_coordinator.CanAdmitAsClaimed(request)
+                && AdmissionPrompt.SameName(request, _coordinator.CurrentRoster) is { } sameName)
+            {
+                ImGui.TextWrapped(sameName);
+            }
+
             using (_fonts.Meta.Push())
             {
                 ImGui.TextColored(Palette.TextMuted, $"This request lapses in {request.RemainingAt(now):mm\\:ss}");

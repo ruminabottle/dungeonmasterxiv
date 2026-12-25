@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Dalamud.Interface;
 using Dalamud.Interface.GameFonts;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -35,6 +36,10 @@ internal sealed class UiFonts : IDisposable
 
     /// <summary>Dalamud's FontAwesome handle. Owned by Dalamud, so never disposed here.</summary>
     public IFontHandle Icon { get; }
+
+    /// <summary>This heading font, or Axis when the text has letters that Cinzel lacks, such as Cyrillic or Japanese.</summary>
+    public IFontHandle ForHeading(IFontHandle heading, string text) =>
+        text.Any(letter => letter > 'ÿ' && !char.IsPunctuation(letter)) ? Body : heading;
 
     public void Dispose()
     {

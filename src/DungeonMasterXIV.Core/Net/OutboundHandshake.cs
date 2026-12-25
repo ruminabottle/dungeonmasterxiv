@@ -125,7 +125,13 @@ internal sealed class OutboundHandshake
         _resumeSentOnThisLink = true;
         var proof = JoinDetailsCodec.Seal(
             key,
-            new JoinDetails { LastSequence = _lastSequence(), Audiences = true, Fights = true },
+            new JoinDetails
+            {
+                LastSequence = _lastSequence(),
+                Audiences = true,
+                Fights = true,
+                Challenge = _join.ChallengeTheHost(),
+            },
             code,
             WireMessageType.Resume);
         _link.Send(EnvelopeCodec.Encode(WireEnvelope.ForResume(code, keys.PublicKey, proof)));

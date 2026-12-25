@@ -89,6 +89,7 @@ internal sealed class InboundWiring(
                         stream.Announce(StreamEventKind.Left, peer, string.Empty, now);
 
                         admissions.Departed(peer);
+                        roster.Publish();
                     }
                 }),
             Transport: new TransportNotices(

@@ -73,6 +73,9 @@ public readonly struct DisplayName : IEquatable<DisplayName>
     public static DisplayName OrNone(string? candidate) =>
         TryParse(candidate, out var name) ? name : None;
 
+    /// <summary>Whether a name is refused only because it reads as a title of the host's.</summary>
+    public static bool IsReserved(string? candidate) => candidate is not null && IsReservedToTheHost(candidate.Trim());
+
     private static readonly string[] ReservedToTheHost = ["DM", "GM", "Dungeon Master", "Game Master"];
 
     private static bool IsReservedToTheHost(string trimmed)

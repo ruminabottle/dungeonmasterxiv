@@ -55,15 +55,16 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - Someone who joins during setup is added too, unless the DM already removed them from this fight.
   Someone who joins after the start is not; the DM adds them. **(call)**
 - The DM adds monsters by name, how many, bonus, and Hidden. **+ Add** also lists players at the table
-  who are not in the fight.
+  who are not in the fight. A player who plays a character the DM handed them counts as already in.
 - "Goblin × 2" becomes Goblin 1 and Goblin 2. One monster gets no number unless the name is taken.
 - **Names must not give a hidden monster away (call).** Players see the names they would see if the
   hidden monsters did not exist. A revealed monster is named as if the DM had just added it: "Goblin"
   if it is the only one players can see, then "Goblin 2". Names players can see do not change. On the
   DM's screen, a hidden monster keeps its name while that exact name is free, or while players are still
   shown it under that name. Otherwise it takes the first free one.
-- **Limits (call):** 50 combatants, 20 per add, names up to 32 characters cleaned like a display name,
-  and a bonus from -99 to +99. A full view must fit well inside the relay's 64 KiB message.
+- **Limits (call):** 50 combatants, 20 per add, names up to 32 characters cleaned like a display name
+  (session-layer R-1.3j, which also sets a safety bound in bytes), and a bonus from -99 to +99. A
+  full view must fit well inside the relay's 64 KiB message.
 
 ### Rolling
 
@@ -72,8 +73,12 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - Each combatant rolls once per fight. The DM can clear a number to allow another roll. **(call)**
 - A player with several combatants is asked for each in turn.
 - **Roll monsters** rolls for every unrolled DM-owned combatant. **Roll everyone left** also covers
-  players, using the last bonus the host saw from that player this session, or +0. **(call)**
-- The DM can set any number. It then shows "set by DM"; a rolled number does not.
+  players. A player's own character uses the last bonus the host accepted from them this session, or +0.
+  A monster always uses the bonus the DM typed, even when handed to a player. **(call)**
+- During the fight, **Roll monsters** shows while a DM-owned combatant has no number, and **Roll everyone
+  left** while a player's has none.
+- The DM can set any number. It then shows "set by DM"; a rolled number does not, even if the DM sets it to
+  what it already is.
 - Players' initiative rolls appear in Chat as ordinary public roll cards labelled "Initiative", and in
   saved logs as ordinary rolls. The label never carries a combatant's name, because exports name
   nobody (product-overview D-20). Rolls the DM makes for players appear only in the tracker. **(call)**
@@ -114,10 +119,26 @@ happened. The plugin listing already advertises initiative, and nothing implemen
     since been corrected to below it, is still to go. So Back can give a turn, but never take one away.
   - **It undoes the click that ended the turn.** If that was marking the combatant defeated or removing
     it, that is undone too, so Back fixes a misclick.
-  - It passes over turns whose combatant has since been defeated or removed in some other way.
+  - It passes over turns whose combatant has since been defeated or removed in some other way. It also
+    passes over a turn it cannot restore, because the removed combatant no longer fits in a full fight,
+    or because that player has been added again.
+  - It passes over a deferral that handed the turn straight back, which is not a turn of its own.
   - It reaches at least 50 turns. It is not saved, so after a resume it is off until a turn passes.
 - Removing the current combatant, or marking it defeated, starts the next turn. **(call)**
-- If nobody can act, there is no current turn and the DM sees "Nobody left to act". **(call)**
+- **Someone brought back from defeated acts at their place in the order.** If that place has already passed
+  this round, they wait for it next round. Mara (21) was defeated in round 1. In round 2 the DM brings
+  them back during Goblin's turn (15): Eli (14) is next, and Mara acts at 21 in round 3.
+  - A place passes when a turn starts for someone after it. So marking the wrong combatant defeated and
+    undoing it before the next turn starts changes nothing.
+  - If they had already acted this round, they do not act again.
+  - If it was their own turn, marking them defeated ended it. Undoing that from the row only clears the
+    mark. **Back** returns the turn, before or after that. **(call)**
+  - Correcting a number while defeated moves them, but does not give back a place that has passed. Ties go
+    by the order of the list, as always.
+  - Someone deferring has no place to miss: they still go at the end of the round. If they had asked to take
+    their turn next and that moment passed while they were defeated, they have to ask again. **(call)**
+- If nobody can act, there is no current turn and the DM sees "Nobody left to act". Once someone is brought
+  back, **Next** goes on, in a new round if everyone who can act has had their place. **(call)**
 - **End fight** asks first, then closes the tracker for everyone. Ending the session does not end the
   fight.
 
@@ -166,9 +187,24 @@ clue they may get.**
   the view moves on, and the DM's row says "hidden after this turn". **(call)**
 - **One exception to "only a pause":** when a hidden enemy opens the fight, players see "Round 1" with
   nobody acting. No earlier turn exists to stay on.
-- **Two more cases are accepted.** If every combatant players can see is out of the fight, hidden ones may
-  use up whole rounds, and the round number players see can then skip. And when the DM jumps to a hidden
-  combatant, those passed over lose their turn as with any jump, even if players were shown them as next.
+- **More cases are accepted.** Each needs an unusual moment, and closing it would cost more rules than it
+  saves:
+  - If every combatant players can see is out of the fight, hidden ones may use up whole rounds, and the
+    round number players see can then skip.
+  - When the DM jumps to a hidden combatant, those passed over lose their turn as with any jump, even if
+    players were shown them as next.
+  - When the DM jumps away from a hidden combatant that has opened the next round, players see the target
+    act in that new round, where the jump would otherwise have stayed in the old one.
+  - When Back returns to an earlier hidden turn in the same pause, a "take my turn next" pressed since is
+    dropped, and who is next can change while the shown turn stays.
+  - After Back, combatants tied on a number that was changed since can stand in another order than players
+    saw before. This can also happen with nothing hidden.
+  - If the shown player's combatant is removed and added again during a pause, it can act straight after
+    the pause, although players were shown someone else as next.
+  - If the shown combatant is defeated during a pause, players can still see it as next until their view
+    moves on, because its defeat is held back.
+  - If a hidden enemy opens the fight, a combatant revealed above it before any turn is shown can be shown
+    as next, and then wait for the next round.
 - **The order must not give a hidden enemy away either:**
   - Combatants players can see are placed by comparing with each other only. A hidden number never decides
     where they go. Hidden ones are placed against everyone.
@@ -176,7 +212,9 @@ clue they may get.**
     the shown turn were still going on. Someone added above it counts as having gone, and someone added
     below it is still to go. A correction still never costs a turn. If no turn has been shown yet, everyone
     is still to go.
-  - Someone brought back from defeated keeps the turn they had not taken, as on any other turn.
+  - Whether the place of someone brought back has passed is judged by the turns players have seen, so a
+    hidden turn passes over only hidden combatants. The shown combatant has already acted, so bringing it
+    back during a pause changes nothing for players.
   - Revealing someone never changes whether they have gone.
   - Someone who takes their turn next goes right after the shown combatant, and still acts as soon as the
     hidden turn ends.
@@ -197,9 +235,10 @@ clue they may get.**
 - A third line, "A fight is starting. Roll initiative.", has no sound. **(call)**
 - With several combatants, the line names the one meant: "Wolf is next, after Mara." **(call)**
 - **The client works alerts out from the players' view,** so they cannot say more than the panel does.
-- Each is given at most once per shown turn, including after a reconnect. If a defeat, jump or deferral
-  makes someone next mid-turn, they are told then. Someone who is both acting and next hears only that
-  it is their turn. **(call)**
+- Each is given at most once while a turn is shown, including after a reconnect, and the roll line once
+  per fight. After Back, a player is told again only if where they stand has changed. If a defeat, jump or
+  deferral makes someone next mid-turn, they are told then. Someone who is both acting and next hears only
+  that it is their turn. **(call)**
 - The DM gets none, and a defeated combatant raises none. **(call)**
 - One setting, on by default: "Tell me in game chat when a fight starts, when I'm next, and when it's my
   turn".
@@ -209,8 +248,9 @@ clue they may get.**
 
 ## The Initiative tab
 
-A third tab on the rail, below Session, with a crossed-swords icon. It follows the approved mockups
-(spotlight layout), which are local files and not in the repository. In text:
+A third tab on the rail, below Session, with a raised-fist icon, because the icon set has no crossed
+swords. It follows the approved mockups (spotlight layout), which are local files and not in the
+repository. In text:
 
 ```
 DM, fight running                        Player, on their turn
@@ -221,7 +261,7 @@ DM, fight running                        Player, on their turn
 └──────────────────────────────────┘     └──────────────────────────────────┘
    21  Mara                                 21  Mara
    18  Assassin        hidden · Reveal      15  Goblin 1            set by DM
- ▸ 15  Goblin 1        set by DM   ⋯      ▸ 14  Eli (you)
+ ▸ 15  Goblin 1        set by DM   ⋯      ▸ 14  Eli                 you
    14  Eli                         ⋯         9  Goblin 2            defeated
     9  Goblin 2        defeated    ⋯         –  Tuka                deferring
     –  Tuka            deferring   ⋯
@@ -240,7 +280,10 @@ DM, setting up                           Player, setting up
 
 - **The card never scrolls away.** Only the list scrolls.
 - **Player, someone else's turn:** "Goblin 1 is acting" and who is next. **While deferring:** the same,
-  with **Take my turn next** and "If you wait, you go at the end of the round".
+  with **Take my turn next** and "If you wait, you go at the end of the round", until they are shown as
+  next.
+- **Once the DM has ended the session,** players keep the fight on screen without its buttons while it
+  closes.
 - **Nobody shown as acting** happens only at the start: the card says "Round 1" and "Waiting for the
   first turn". **(call)**
 - **⋯ on each row, DM only:** change or clear the number, move up or down within a tie, jump to their
@@ -251,7 +294,7 @@ DM, setting up                           Player, setting up
   names are struck through, and deferring rows sit at the bottom with a dashed edge.
 - **It fits the panel's smallest size,** wrapping buttons to a second line if needed.
 - **With no fight:** the DM sees "No fight yet" and **New fight**. Players see "No fight right now".
-  With no session, everyone sees the same empty state as Chat.
+  With no session, everyone sees "No session yet" and "Host or join a session to run a fight."
 - `PanelTab.Initiative` is `3`. Saved tab numbers do not change.
 
 ## How it fits the code
@@ -264,9 +307,15 @@ DM, setting up                           Player, setting up
   must refuse a view sent by a member.
 - **No fight is a stated view, not a missing field.** A missing field means "nothing changed".
 - **The host checks every request:** the sender owns the combatant, the phase allows it, and a roll is
-  exactly one d20 plus a bonus in range. End and Defer name the turn they mean, so a repeated or late one does nothing.
-- **Requests wait out a dropped connection** as chat does (`MemberMessage`).
-- **The view goes out** on every change to it, and to a player on admission and on resume.
+  exactly one d20 plus a bonus in range. End and Defer name the turn they mean, so a repeated or late
+  one does nothing. The one limit: if the DM has pressed Back to that same turn since, a late duplicate
+  ends it again. "Take my turn next" names the turn the player was shown, and counts if that turn was
+  shown since they deferred. After a Back, one may be dropped or an old one may count.
+- **Requests wait out a dropped connection** as chat does (`MemberMessage`). One sent just before the drop
+  is noticed is lost, so the card then stops saying it is on its way.
+- **The view goes out** on every change to it, to a player on admission and on resume, and to everyone
+  when the host's own connection comes back, since views sent as it dropped may be lost. Otherwise the
+  same view is never sent twice in a row.
 - **Owners are kept by `SeatKey`.** The view never carries it or a participant id: each combatant is
   marked yours or not.
 - **Older plugins:** a joiner says it supports fights, as it does for `Audiences`. A player whose plugin
@@ -285,7 +334,8 @@ DM, setting up                           Player, setting up
   previous save survives (session-layer A-1.11f).
 - Hosting that campaign again brings the fight back as it stood, with players matched to their
   combatants by participant id as they return.
-- A fight that cannot be read is dropped with a log line. The campaign still opens. **(call)**
+- A fight that cannot be read, or that a newer version saved, is set aside: the campaign opens without
+  it, with one log line. Its data stays in the campaign's file until the DM starts a new fight. **(call)**
 
 ### Later: character sheets
 
@@ -302,12 +352,17 @@ Made in the same pull request as the code:
   - R-3.4 and A-3.1: the order is set at the start; deferring moves people in it.
   - R-3.5: add deferring, and Back as described here.
   - R-3.6 and A-3.11a: a pause on the last visible turn, or before the first one, is the one permitted
-    clue. An update sent for a hidden change is still a failure.
+    clue, beside the accepted cases listed under "Hidden enemies". An update sent for a hidden change is
+    still a failure.
   - A-3.4b (Limited): marked not built yet.
   - Out of scope: turn alerts are built and can be switched off. Timers are still not built. Note that
     bonuses may later come from character sheets.
 - **rolls.md R-2.13:** turn alerts are a separate default-on line with their own setting. The roll and
   membership echo is still not built.
+- **rolls.md R-2.2:** the DM may roll initiative for players, in the tracker only. **R-2.7:** speaking as a
+  hidden combatant is left for when NPC speakers are built.
+- **product-overview.md D-13:** a pause is the one permitted timing clue.
+- **session-layer.md R-1.3j and A-1.2s:** a name also has a safety bound of 256 bytes.
 
 ## Checking it
 
@@ -316,7 +371,7 @@ Made in the same pull request as the code:
 - **Automated, following the repo's smoke-test policy, two small tests:**
   1. A fight with a hidden enemy: over a full round that includes a defeat while it acts, players get the
      same sequence of views as in the same fight without it, ignoring random ids, when each arrives, and
-     an opening "nobody acting" view. No view is ever sent twice in a row.
+     an opening "nobody acting" view. No view is sent twice in a row.
   2. Defer, come back in, and finish the round: order, round and turn are right, and a repeated End does
      nothing.
 - **In game, solo:** both phases at the smallest panel size, hide and reveal, Back, and a fight resumed
