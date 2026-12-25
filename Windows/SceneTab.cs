@@ -362,10 +362,15 @@ internal sealed class SceneTab
         void Arrow(int column, int line, FontAwesomeIcon icon, string label, Vector3 direction)
         {
             ImGui.SetCursorPos(start + (new Vector2(column, line) * step));
-            bool pressed;
+            var pressed = ImGui.Button($"##{label}", new Vector2(ImGui.GetFrameHeight()));
+
+            // Drawn apart from the button, whose padding leaves too little room to centre an icon in a square this small.
             using (_fonts.Icon.Push())
             {
-                pressed = ImGui.Button($"{icon.ToIconString()}##{label}", new Vector2(ImGui.GetFrameHeight()));
+                var glyph = icon.ToIconString();
+                var middle = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2f;
+                ImGui.GetWindowDrawList().AddText(
+                    middle - (ImGui.CalcTextSize(glyph) / 2f), ImGui.GetColorU32(ImGuiCol.Text), glyph);
             }
 
             if (ImGui.IsItemHovered())
