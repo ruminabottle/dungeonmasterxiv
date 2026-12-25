@@ -36,6 +36,13 @@ The DM sees every change at once.
 
 A combatant removed while players are still shown it keeps its body until their view moves on.
 
+When the DM hides or defeats one that players are still shown, players keep what they last saw of its body: moving or
+removing it sends nothing until their view moves on. A hidden body loses its number when it is untied, because
+"Goblin 3" would say that there are two more.
+
+Back can return a combatant that had left, and its body is then tied again. If the campaign's fight cannot be read,
+bodies keep their ties for when it can, and act as ordinary NPCs meanwhile.
+
 ## Data
 
 - `SceneNpc` gains the combatant's id and whether it is down. Both are saved with the scene.

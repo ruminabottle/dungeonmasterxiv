@@ -13,57 +13,144 @@ public sealed class ABodyNeverGivesAwayAHiddenEnemyTests
     [Fact]
     public void PlayersSeeABodyChangeOnlyWithTheTurnOrder()
     {
-        var host = BaseChatFixture.Hosting(out var transport);
-        using var player = new SessionKeyExchange();
-        var code = PeerCodes.Of(BaseChatFixture.Listener);
-        host.ReceiveJoinRequest(code, player.PublicKey, BaseChatFixture.Now, supportsFights: true, supportsNpcs: true);
-        host.Admit(code);
-
-        Assert.True(host.Scene.AddToFight([Beak, Beak], bonus: 2));
-        Assert.True(host.Fight.AddMonsters("Lurker", 1, 0, hidden: true));
-        Settle();
-        Assert.Equal(["Beak 1", "Beak 2"], Bodies());
-
-        var first = Id("Beak 1");
-        var second = Id("Beak 2");
-        host.Fight.SetNumber(first, 30);
-        host.Fight.SetNumber(Id("Lurker"), 20);
-        host.Fight.SetNumber(second, 10);
-        host.Fight.SetNumber(host.Fight.Current!.Combatants.Single(c => c.CharacterOf is not null).Id, 5);
-        host.Fight.Start();
-        host.Fight.Next();
-        Assert.Equal(Id("Lurker"), host.Fight.Current.ActingId);
-        Settle();
-        var sent = Scenes();
+        using var table = new Table();
+        var (first, second) = table.LurkerActsAfterBeak1();
+        var sent = table.Scenes;
 
         // Players still see Beak 1's turn, so nothing may happen to its body.
-        host.Fight.SetDefeated(first, true);
-        Settle();
-        Assert.True(Body(first)!.Down);
-        host.Fight.Remove(first);
-        Settle();
-        Assert.Equal(sent, Scenes());
+        table.Host.Fight.SetHidden(first, true);
+        table.Host.Scene.Change(table.Body(first)!.Id, npc => npc.At(new(77, 0, 0)));
+        table.Host.Fight.SetDefeated(first, true);
+        table.Settle();
+        Assert.True(table.Body(first)!.Down);
+        table.Host.Scene.Remove(table.Body(first)!.Id);
+        table.Settle();
+        table.Host.Fight.Remove(first);
+        table.Settle();
+        Assert.Equal(sent, table.Scenes);
 
-        host.Fight.Next();
-        Settle();
-        Assert.Equal(["Beak 2"], Bodies());
-        Assert.Null(Body(first));
+        table.Host.Fight.Next();
+        table.Settle();
+        Assert.Equal(["Beak 2"], table.Seen());
 
-        host.Fight.SetHidden(second, true);
-        host.Fight.End();
-        Settle();
-        Assert.Empty(Bodies());
-        Assert.True(Assert.Single(host.Scene.Npcs) is { Combatant: null, Hidden: true });
+        table.Host.Fight.SetHidden(second, true);
+        table.Host.Fight.End();
+        table.Settle();
+        Assert.Empty(table.Seen());
 
-        Guid Id(string name) => host.Fight.Current!.Combatants.Single(c => c.Name == name).Id;
-        SceneNpc? Body(Guid combatant) => host.Scene.Npcs.SingleOrDefault(npc => npc.Combatant == combatant);
-        void Settle() => host.Tick(TimeSpan.FromSeconds(1), BaseChatFixture.Now);
-        int Scenes() => BaseChatFixture.ContentFor(player, host, transport).Count(content => content.Scene is not null);
-        string[] Bodies() =>
+        // Its number would say that there are more.
+        Assert.True(Assert.Single(table.Host.Scene.Npcs) is { Combatant: null, Hidden: true, Name: "Beak" });
+    }
+
+    [Fact]
+    public void ABodyReturnsToItsCombatantWhenTheDmGoesBack()
+    {
+        using var table = new Table();
+        table.LurkerActsAfterBeak1();
+        table.Host.Fight.Next();
+        var second = table.Id("Beak 2");
+        table.Host.Fight.Remove(second);
+        Assert.Null(table.Body(second));
+
+        table.Host.Fight.Back();
+
+        Assert.NotNull(table.Body(second));
+    }
+
+    [Fact]
+    public void JoiningSendsTheSameWhetherOrNotAHiddenMonsterHasABody()
+    {
+        Assert.Equal(1, Received(hiddenBody: false));
+        Assert.Equal(1, Received(hiddenBody: true));
+
+        static int Received(bool hiddenBody)
+        {
+            using var table = new Table(join: false);
+            table.Host.Scene.Add(Beak);
+            table.Host.Fight.New();
+            if (hiddenBody)
+            {
+                table.Host.Scene.AddToFight([Beak with { Hidden = true }], 0);
+            }
+
+            table.Settle();
+            table.Join();
+            table.Settle();
+            return table.Scenes;
+        }
+    }
+
+    [Fact]
+    public void AFightThatCannotBeReadKeepsItsBodies()
+    {
+        var scene = new Scene();
+        scene.Add(Beak with { Name = "Beak 1", Combatant = Guid.NewGuid() });
+        scene.Add(Beak with { Name = "Beak 2", Combatant = Guid.NewGuid(), Down = true });
+
+        using var table = new Table();
+        table.Host.Scene.Restore(scene, fightUnread: true);
+        table.Settle();
+
+        Assert.Equal(2, table.Host.Scene.Npcs.Count(npc => npc.Combatant is not null));
+        Assert.Equal(["Beak 1"], table.Seen());
+    }
+
+    private sealed class Table : IDisposable
+    {
+        private readonly SessionKeyExchange _player = new();
+        private readonly BaseChatFixture.CapturingTransport _transport;
+
+        public Table(bool join = true)
+        {
+            Host = BaseChatFixture.Hosting(out _transport);
+            if (join)
+            {
+                Join();
+            }
+        }
+
+        public SessionCoordinator Host { get; }
+
+        public int Scenes =>
+            BaseChatFixture.ContentFor(_player, Host, _transport).Count(content => content.Scene is not null);
+
+        public void Join()
+        {
+            var code = PeerCodes.Of(BaseChatFixture.Listener);
+            Host.ReceiveJoinRequest(code, _player.PublicKey, BaseChatFixture.Now, supportsFights: true, supportsNpcs: true);
+            Host.Admit(code);
+        }
+
+        public (Guid First, Guid Second) LurkerActsAfterBeak1()
+        {
+            Assert.True(Host.Scene.AddToFight([Beak, Beak], bonus: 2));
+            Assert.True(Host.Fight.AddMonsters("Lurker", 1, 0, hidden: true));
+            var (first, second) = (Id("Beak 1"), Id("Beak 2"));
+            Host.Fight.SetNumber(first, 30);
+            Host.Fight.SetNumber(Id("Lurker"), 20);
+            Host.Fight.SetNumber(second, 10);
+            Host.Fight.SetNumber(Host.Fight.Current!.Combatants.Single(c => c.CharacterOf is not null).Id, 5);
+            Host.Fight.Start();
+            Host.Fight.Next();
+            Assert.Equal(Id("Lurker"), Host.Fight.Current.ActingId);
+            Settle();
+            Assert.Equal(["Beak 1", "Beak 2"], Seen());
+            return (first, second);
+        }
+
+        public Guid Id(string name) => Host.Fight.Current!.Combatants.Single(c => c.Name == name).Id;
+
+        public SceneNpc? Body(Guid combatant) => Host.Scene.Npcs.SingleOrDefault(npc => npc.Combatant == combatant);
+
+        public void Settle() => Host.Tick(TimeSpan.FromSeconds(1), BaseChatFixture.Now);
+
+        public string[] Seen() =>
         [
-            .. BaseChatFixture.ContentFor(player, host, transport)
+            .. BaseChatFixture.ContentFor(_player, Host, _transport)
                 .Last(content => content.Scene is not null).Scene!.Npcs.Select(npc => npc.Name).Order(),
         ];
+
+        public void Dispose() => _player.Dispose();
     }
 
     private static SceneNpc Beak => new(

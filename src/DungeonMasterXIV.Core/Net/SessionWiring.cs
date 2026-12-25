@@ -56,7 +56,7 @@ internal sealed class SessionWiring
             () => Liveness.InAHostedSession);
         Scene = new HostScene(
             Admissions.Audience,
-            new SceneBroadcast(Roster, Admissions.Audience, () => Fight.AsPlayersSee),
+            new SceneBroadcast(Roster, Admissions.Audience),
             Fight,
             () => Liveness.InAHostedSession);
     }

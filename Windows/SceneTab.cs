@@ -207,6 +207,7 @@ internal sealed class SceneTab
                 _open = npc.Id;
                 _name = npc.Name;
                 _adding = false;
+                _bodyFor = null;
             }
         }
 
@@ -306,14 +307,7 @@ internal sealed class SceneTab
         var cannotHide = !npc.Hidden && Combatant(npc.Combatant) is { OwnerSeat: not null } ? "A player has it. Take it back first." : null;
         if (row.Button(npc.Hidden ? "Reveal###hidden" : "Hide###hidden", unavailable: cannotHide) && _guard.Allows(_now))
         {
-            if (npc.Combatant is { } combatant)
-            {
-                _coordinator.Fight.SetHidden(combatant, !npc.Hidden);
-            }
-            else
-            {
-                _scene.Change(npc.Id, changed => changed with { Hidden = !npc.Hidden });
-            }
+            _scene.SetHidden(npc.Id, !npc.Hidden);
         }
 
         row.Place(WrappingRow.ButtonWidth("Remove"));
@@ -330,7 +324,7 @@ internal sealed class SceneTab
 
     private void DrawName(SceneNpc npc)
     {
-        if (npc.Combatant is not null)
+        if (Combatant(npc.Combatant) is not null)
         {
             ImGui.PushStyleColor(ImGuiCol.Text, Palette.TextMuted);
             ImGui.TextWrapped("In initiative. Its name, and whether it's hidden or defeated, follow the turn order.");
