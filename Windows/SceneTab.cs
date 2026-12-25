@@ -24,6 +24,8 @@ internal sealed class SceneTab
 
     private readonly WorldNpcs _world;
 
+    private readonly NpcGrab _grab;
+
     private readonly UiFonts _fonts;
 
     private readonly MonsterPicker _picker;
@@ -56,8 +58,10 @@ internal sealed class SceneTab
         ConfigurationStore configuration,
         MonsterCatalog catalog,
         GamePlace place,
-        WorldNpcs world)
+        WorldNpcs world,
+        NpcGrab grab)
     {
+        _grab = grab;
         _scene = coordinator.Scene;
         _fonts = fonts;
         _place = place;
@@ -241,6 +245,12 @@ internal sealed class SceneTab
         DrawNudges(npc);
 
         var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
+        var cannotGrab = unavailable ?? (npc.Place != _place.Current ? "It's somewhere else. Use Move here first." : null);
+        if (row.Button("Grab", primary: true, unavailable: cannotGrab))
+        {
+            _grab.PickUp(npc);
+        }
+
         if (row.Button("Move here", unavailable: unavailable)
             && _place.Current is { } here
             && _place.Standing is { } standing)

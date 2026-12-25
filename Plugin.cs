@@ -38,6 +38,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SceneTab _sceneTab;
     private readonly GamePlace _place;
     private readonly WorldNpcs _worldNpcs;
+    private readonly NpcGrab _npcGrab;
     private readonly CommandDispatcher _commandDispatcher;
     private readonly TurnAlerts _turnAlerts = new();
     private readonly GameChatAlerts _gameChatAlerts;
@@ -54,6 +55,7 @@ public sealed class Plugin : IDalamudPlugin
         IClientState clientState,
         ICondition condition,
         IGameGui gameGui,
+        IKeyState keys,
         IDataManager data)
     {
         _log = log;
@@ -100,7 +102,8 @@ public sealed class Plugin : IDalamudPlugin
             _configurationStore.Configuration.Settings.KnownMonsters,
             log);
         _worldNpcs = new WorldNpcs(framework, gameGui, monsters.Has, log);
-        _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs);
+        _npcGrab = new NpcGrab(_sessionCoordinator.Scene, _place, gameGui, keys, _fonts);
+        _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs, _npcGrab);
         var audience = new AudienceChoice();
         _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
         _panel.Attach(
@@ -199,6 +202,9 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += _worldNpcs.DrawNames;
         _unwind.Push("NPC names", () => pluginInterface.UiBuilder.Draw -= _worldNpcs.DrawNames);
 
+        pluginInterface.UiBuilder.Draw += _npcGrab.Draw;
+        _unwind.Push("NPC grab", () => pluginInterface.UiBuilder.Draw -= _npcGrab.Draw);
+
         framework.Update += ShowNpcs;
         _unwind.Push("NPC update handler", () => framework.Update -= ShowNpcs);
 
@@ -235,6 +241,7 @@ public sealed class Plugin : IDalamudPlugin
 
         RememberWhoWeAre();
         _sceneTab.Follow(_sessionCoordinator.InAHostedSession);
+        _npcGrab.Tick(framework.UpdateDelta);
     }
 
     /// <summary>Has a tick of its own, so that a failure elsewhere in the plugin never leaves NPCs out in a duty or cutscene.</summary>
