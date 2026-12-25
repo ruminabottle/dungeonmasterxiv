@@ -65,7 +65,7 @@ internal sealed class CombatantMenu(
         DrawTurn(fight, combatant);
         DrawState(fight, combatant);
         DrawOwner(combatant, table);
-        if (scene.CanHaveBody(combatant.Id) && ImGui.MenuItem("Give it a body…"))
+        if (scene.CanHaveBody(combatant.Id) && ImGui.MenuItem("Give it a body"))
         {
             giveBody(combatant.Id);
             Choices++;
