@@ -203,12 +203,12 @@ internal static class FightText
         : bonus is null ? BonusRange
         : FullRefusal(count, alreadyIn);
 
-    internal static string NameRefusal(string name) =>
+    internal static string NameRefusal(string name, string? otherwise = null) =>
         DisplayName.IsReserved(name) ? "That name is kept for the DM."
         : new StringInfo(name).LengthInTextElements > DisplayName.MaxLength
             || Encoding.UTF8.GetByteCount(name) >= DisplayName.MaxUtf8Bytes
             ? $"That name is too long. Use up to {DisplayName.MaxLength} characters."
-        : "Names can use letters, numbers, spaces and - ' . only.";
+        : otherwise ?? "Names can use letters, numbers, spaces and - ' . only.";
 
     public static string? FullRefusal(int count, int alreadyIn)
     {

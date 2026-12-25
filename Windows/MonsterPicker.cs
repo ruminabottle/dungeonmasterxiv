@@ -25,6 +25,8 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
 
     private bool _toTop;
 
+    private string _pickedLabel = string.Empty;
+
     /// <summary>The monster picked, which stays picked so that several can be placed.</summary>
     public MonsterEntry? Picked { get; private set; }
 
@@ -56,9 +58,9 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         var width = ImGui.GetContentRegionAvail().X;
-        if (Picked is { } picked)
+        if (Picked is not null)
         {
-            FittedText.Draw(new NamedLine("Picked: ", picked.Name, string.Empty), width, Palette.GoldBright);
+            FittedText.Draw(new NamedLine("Picked: ", _pickedLabel, string.Empty), width, Palette.GoldBright);
         }
         else
         {
@@ -110,15 +112,34 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
         {
             ImGui.SetCursorPosY(top + (i * rowHeight));
             var match = matches[i];
-            if (ImGui.Selectable($"{match.Name}##{i}", match == Picked))
+            var label = Label(matches, i);
+            if (ImGui.Selectable($"{label}##{i}", match == Picked))
             {
                 Picked = match;
+                _pickedLabel = label;
                 _refusal = null;
             }
         }
 
         ImGui.SetCursorPosY(top + (matches.Count * rowHeight));
         ImGui.Dummy(Vector2.Zero);
+    }
+
+    /// <summary>The monster's name, numbered when others share it but look different. Those are next to each other.</summary>
+    private static string Label(IReadOnlyList<MonsterEntry> matches, int index)
+    {
+        var name = matches[index].Name;
+        var first = index;
+        while (first > 0 && Same(first - 1))
+        {
+            first--;
+        }
+
+        return first < index || (index + 1 < matches.Count && Same(index + 1))
+            ? $"{name} (look {index - first + 1})"
+            : name;
+
+        bool Same(int other) => string.Equals(matches[other].Name, name, StringComparison.OrdinalIgnoreCase);
     }
 
     private void UseTarget()
@@ -136,6 +157,7 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
         }
 
         Picked = entry;
+        _pickedLabel = entry.Name.Length > 0 ? entry.Name : "a monster with no name";
         catalog.Add(entry);
         _matches = null;
         if (configuration.Configuration.Settings.Remember(new KnownMonster(target.BaseId, target.NameId)))

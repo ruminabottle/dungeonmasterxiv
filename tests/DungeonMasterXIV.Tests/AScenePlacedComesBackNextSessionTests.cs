@@ -53,4 +53,13 @@ public sealed class AScenePlacedComesBackNextSessionTests
 
         static bool Loads(string json) => SceneFile.TryLoad(JsonDocument.Parse(json).RootElement, out _);
     }
+
+    [Fact]
+    public void AnNpcCanCarryTheNamesTheGameUses()
+    {
+        Assert.Equal("アンテロープ・ドゥ", Scene.CleanName("アンテロープ・ドゥ"));
+        Assert.Equal(new string('a', 32), Scene.NameFrom(new string('a', 40)));
+        Assert.Null(Scene.CleanName("Dungeon Master"));
+        Assert.Null(Scene.CleanName("Old\u202eGrey"));
+    }
 }

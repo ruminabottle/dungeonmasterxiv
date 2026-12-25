@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using DungeonMasterXIV.Net;
 
 namespace DungeonMasterXIV.Scenes;
@@ -62,8 +64,20 @@ public sealed class Scene
     /// <summary>A name as it may be shown, or null when it is refused. An empty one is allowed and shows nothing.</summary>
     public static string? CleanName(string? typed) =>
         string.IsNullOrWhiteSpace(typed) ? string.Empty
-        : DisplayName.TryParse(typed, out var name) ? name.Value
+        : IsName(typed.Trim()) ? typed.Trim()
         : null;
+
+    /// <summary>The game's name for a monster as an NPC can carry it: cut when too long, empty when it cannot be shown.</summary>
+    public static string NameFrom(string gameName)
+    {
+        ArgumentNullException.ThrowIfNull(gameName);
+
+        var parts = new StringInfo(gameName.Trim());
+        var cut = parts.LengthInTextElements > DisplayName.MaxLength
+            ? parts.SubstringByTextElements(0, DisplayName.MaxLength)
+            : parts.String;
+        return CleanName(cut) ?? string.Empty;
+    }
 
     /// <summary>Brings an angle into the half turn either side of zero, as the game keeps them.</summary>
     public static float Turned(float radians) => MathF.IEEERemainder(radians, MathF.Tau);
@@ -88,6 +102,31 @@ public sealed class Scene
         && IsCoordinate(npc.X) && IsCoordinate(npc.Y) && IsCoordinate(npc.Z)
         && float.Abs(npc.Facing) <= MathF.Tau
         && npc.Size is >= MinSize and <= MaxSize;
+
+    /// <summary>As strict as a player's name, but with the punctuation that the game's own monster names use.</summary>
+    private static bool IsName(string name)
+    {
+        var plain = new StringBuilder(name.Length);
+        foreach (var rune in name.EnumerateRunes())
+        {
+            plain.Append(IsPunctuation(rune) ? "-" : rune.ToString());
+        }
+
+        return DisplayName.FitsInBytes(name)
+            && !DisplayName.IsReserved(name)
+            && DisplayName.TryParse(plain.ToString(), out _);
+    }
+
+    // Not % or #, which mean something to the code that draws text.
+    private static bool IsPunctuation(Rune rune) => rune.Value is not ('%' or '#') && Rune.GetUnicodeCategory(rune) is
+        UnicodeCategory.DashPunctuation
+        or UnicodeCategory.OpenPunctuation
+        or UnicodeCategory.ClosePunctuation
+        or UnicodeCategory.InitialQuotePunctuation
+        or UnicodeCategory.FinalQuotePunctuation
+        or UnicodeCategory.OtherPunctuation
+        or UnicodeCategory.LetterNumber
+        or UnicodeCategory.MathSymbol;
 
     // Comparisons with NaN are false, so this refuses it too.
     private static bool IsCoordinate(float value) => float.Abs(value) <= MaxCoordinate;

@@ -255,7 +255,7 @@ internal sealed class SceneTab
         if (ImGui.InputTextWithHint("##name", "No name", ref _name, DisplayName.MaxUtf8Bytes))
         {
             var clean = Scene.CleanName(_name);
-            _nameRefusal = clean is null ? FightText.NameRefusal(_name.Trim()) : null;
+            _nameRefusal = clean is null ? FightText.NameRefusal(_name.Trim(), "That name has a character that can't be used.") : null;
             if (clean is not null)
             {
                 _scene.Change(npc.Id, changed => changed with { Name = clean });
@@ -375,7 +375,7 @@ internal sealed class SceneTab
         var added = here is not null && _place.Standing is { } standing && _picker.Picked is { } picked
             ? _scene.Add(new SceneNpc(
                 Guid.Empty,
-                Scene.CleanName(picked.Name) ?? string.Empty,
+                Scene.NameFrom(picked.Name),
                 picked.Look,
                 here,
                 standing.Position.X,
