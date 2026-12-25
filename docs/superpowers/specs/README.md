@@ -11,6 +11,7 @@ every other spec cites; the rest hold requirements (`R-`) and acceptance criteri
 | `R-2.*`, `A-2.*` | [rolls.md](rolls.md) |
 | `R-3.*`, `A-3.*` | [initiative.md](initiative.md) |
 | `R-7.*`, `A-7.*` | [distribution.md](distribution.md) |
+| `R-8.*`, `A-8.*` | [world-npcs.md](world-npcs.md) |
 
 - **Old PRD names:** PRD-0 is core-skeleton, PRD-1 session-layer, PRD-2 rolls, PRD-3 initiative,
   PRD-7 distribution.

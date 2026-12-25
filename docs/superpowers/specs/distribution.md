@@ -87,13 +87,15 @@ Fixed by Dalamud, but three fields are product copy:
 - `Punchline`: **"Dice, initiative and encounter tracking for in-game tabletop sessions."**
 - `Description`: must state that it requires a relay connection and other participants running the
   plugin, because a tracker that does nothing on its own is a bad surprise to discover after
-  installing. It must not claim rolls are verified (`rolls A-2.11`) or imply anonymity
+  installing. It says that NPCs a DM places are visible only to session members with the plugin
+  (`world-npcs R-8.1`). It must not claim rolls are verified (`rolls A-2.11`) or imply anonymity
   (`product-overview D-8`).
 - `RepoUrl` points at the plugin repository. (`IconUrl` needs an icon; see Open questions.)
 
 **Acceptance criteria**
 - **A-7.7** The description states the plugin needs a relay and other participants, and makes no
   claim about verified rolls or anonymity.
+- **A-7.7a** The description says who can see the NPCs a DM places.
 
 ### R-7.3a The API level is derived, never supplied
 

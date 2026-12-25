@@ -1,7 +1,8 @@
 # World NPCs: put a character from the game where the table can see it
 
-Date: 2026-12-24, checked against v0.2.0. **Status: approved by the owner. Not built, not scheduled.**
-Initiative shipped in v0.2.0, so nothing blocks this now.
+Date: 2026-12-24, checked against v0.2.0. **Status: approved by the owner. Monsters are built, for
+the DM and for players, and not released.** Requirements are in [world-npcs.md](world-npcs.md). Humanoid
+NPCs are not built. Where building it changed a decision, the text below says so.
 
 The owner asked to place an NPC, using a model that already exists in the game, somewhere in the world.
 The owner also decided that it is **for setting scenes**, that it **stays out of duties**, and that
@@ -83,6 +84,19 @@ on the local branch `spike/world-npc` and is not merged.
 - **Not tested:** Windows, Linux, other kinds of monster, and an NPC in view when a cutscene starts. The
   cutscene itself was detected. **Windows must be tried before a release.**
 
+## What the DM version showed
+
+Run in game by the owner on 2026-12-24, on macOS.
+
+- **Works:** picking from the list, placing, the arrow pad, and coming back when the campaign is hosted
+  again. A hidden NPC looks faint to the DM.
+- **Grab works,** on stairs, tables and housing furniture too. Clicks, scrolling and Esc did not reach the
+  game.
+- **No crash and no error in the log.**
+- **Not tested:** Windows and Linux; anything on a player's side in the game, or two real clients; an NPC in
+  view when a cutscene starts; telling houses, rooms and instances apart; a crowded city; reloading,
+  duties, group pose and zone changes with this version, which rests on the throwaway test for them.
+
 ## Approaches
 
 - **A. Create real game characters on each client. Recommended.** They are lit, animated and hidden
@@ -105,14 +119,18 @@ nothing special.
   the controls for each. `PanelTab.Scene` is `4`; saved tab numbers do not change. If the saved tab is
   Scene and the user is not hosting, the panel opens on Session.
 - It has to fit the panel's smallest size, 480 by 360, with one more button on the rail.
+- **The form for adding stands above the list.** Below it, each placed NPC pushed the form down, and a double
+  click on Place here landed on another button.
 
 ### Choosing
 
-- **Copy my target:** target a monster or NPC in the game and use its look. Other players' characters
-  cannot be copied. **(call)**
-- **Search by name.** For monsters this needs the community table, so its licence, size and update
-  schedule have to be checked first. If it is unsuitable, the first version ships with Copy my target
-  only. **(call)**
+- **A searchable list is the main way to pick** (owner's decision while it was being built). The community
+  table named above is GPL-3.0, so it cannot ship here. The list comes from Teamcraft's data, which is MIT.
+  It has about 12,000 monsters in the game's language, and `tools/monster-names` rebuilds it.
+- **The list has gaps.** Teamcraft gives each monster one name, and the game reuses monsters under several:
+  the hammer beak from the first test is not in it. It needs a rebuild after each game patch.
+- **Use my target** is the second way, and fills those gaps: a monster used this way is remembered in the
+  DM's settings. Other players' characters cannot be copied. **(call)**
 - **Monsters come first, humanoid NPCs second.** A humanoid also needs face, body, gear and weapons.
   **(call)**
 
@@ -121,7 +139,8 @@ nothing special.
 - **Players see the NPC's name above it.** It starts as the game's name for the monster, and the DM can
   change it. An empty name shows nothing. **(call)**
 - A name is up to 32 characters and is cleaned like a display name, by the host and again by each
-  player's client. **(call)**
+  player's client. **(call)** It may also hold the punctuation that the game's names use, because the rule
+  for players' names refused about half of the Japanese ones. A longer game name is shortened.
 - **The plugin draws the name itself,** because the game shows none for a character that cannot be
   targeted. A name we draw can show through walls, so it fades out with distance. **(call)**
 - The DM's list shows the same name, so there is only one to keep track of.
@@ -129,8 +148,12 @@ nothing special.
 ### Placing
 
 - **Place here** puts the NPC where the DM is standing, facing the way the DM faces.
-- **Move here** brings an existing NPC to the DM. Small nudges, turning and size are controls in the
-  panel. Clicking a spot on the ground comes later. **(call)**
+- **Move here** brings an existing NPC to the DM. Turning and size are controls in the panel. **(call)**
+- **Grab** carries an NPC along the ground with the mouse, like a furnishing (owner's request). Scroll turns
+  it, a left click puts it down, and a right click or Esc puts it back. An invisible window over the game
+  keeps the mouse from reaching it.
+- **An arrow pad** makes the small moves, laid out like a controller's (owner's request). It follows the
+  camera, so up is always away from the DM.
 - The NPC cannot be targeted, clicked or attacked. The product never presents it as a real game object.
 
 ### Showing and hiding
@@ -149,9 +172,9 @@ nothing special.
 ## What a player gets
 
 - NPCs appear when the player is in the same place, and vanish when they leave it.
-- **A player can turn this off** with "Show the DM's NPCs in the world", on by default. **(call)**
-- If the feature is off or unavailable, the Session tab says so on that player's own screen. Players have
-  no Scene tab.
+- **A player can turn this off** with "Show the NPCs my DM places in the world", on by default. **(call)**
+- If the game version cannot show NPCs, Settings says so under that box. Players have no Scene tab. The
+  approved design had the Session tab say when NPCs are off or unavailable, and that was not built.
 
 ## Being in the same place
 
@@ -161,6 +184,8 @@ or room.**
 
 - A client draws an NPC only when every part matches. If any part cannot be read, it draws nothing.
 - Each NPC remembers its own place, so a DM can prepare several.
+- **Inn rooms cannot be told apart.** Two players in their own rooms at the same inn count as being in the
+  same place, so both see an NPC placed in either.
 - **This tells every player in the session where the DM's NPCs are, even players elsewhere.** The place
   travels encrypted, so the relay cannot read it. The DM is told this where they place an NPC. **(call)**
 
@@ -194,12 +219,12 @@ or room.**
 - **An empty list is a stated view.** A missing field means nothing changed.
 - **Sending follows `FightBroadcast`:** remember the last view sent to each player and send only when it
   differs. Send again on admission, on resume, and to everyone when the host's own connection comes back.
-  Dragging a slider sends a few updates a second at most, and always the final value.
+  Dragging a slider sends at most four updates a second, and always the final value.
 - **Older plugins:** a joiner says it supports NPCs, as it does for fights. The DM sees which players'
   plugins need updating. The protocol version stays 2 and the relay does not change.
 - **Saving (call)** follows the fight. The scene is part of the `Campaign`, with its own version number,
   kept as raw JSON so that a scene this build cannot read is not lost. Changes are gathered for about two
-  seconds, as `FightSaver` does, and campaign writes have been crash-safe since v0.2.0. Players save
+  seconds, by the same `CampaignSaver` that saves the fight, and campaign writes have been crash-safe since v0.2.0. Players save
   nothing. No NPC or place is written to an export (product-overview D-20).
 
 ## Spec changes
@@ -212,7 +237,7 @@ Made in the same pull request as the code:
 - **product-overview D-4** says scenes and tokens are not taken from Foundry. State the exception: an
   NPC can stand in the world, with no grid, movement rules, vision or measurement.
 - **initiative.md** needs no change from this work.
-- **A new area spec** holds the requirements. Its `R-` and `A-` numbers are assigned then.
+- **A new area spec,** [world-npcs.md](world-npcs.md), holds the requirements as `R-8.*` and `A-8.*`.
 - **distribution R-7.3:** the listing says NPCs are visible only to session members with the plugin.
 
 ## Order of work
@@ -237,7 +262,7 @@ Made in the same pull request as the code:
 
 ## Open questions
 
-None for the owner. Whether this is stable on Windows is still to be tested.
+None for the owner. What is still to be tested is under "What the DM version showed".
 
 ## Later: initiative
 
@@ -259,7 +284,7 @@ The link still needs its own short design.
 
 ## Later: everything else
 
-Click-to-place, emotes, saved scenes, and walking.
+Emotes, saved scenes, and walking.
 
 ## Left to the builder
 
