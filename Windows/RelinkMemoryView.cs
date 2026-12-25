@@ -69,7 +69,7 @@ internal sealed class RelinkMemoryView
 
         ImGui.SameLine();
 
-        if (!ActionRow.Edged($"{RelinkDisclosure.ConfirmForget}##forget-{sessionCode}", Palette.Danger, Palette.Danger))
+        if (!ActionRow.Danger($"{RelinkDisclosure.ConfirmForget}##forget-{sessionCode}"))
         {
             return;
         }

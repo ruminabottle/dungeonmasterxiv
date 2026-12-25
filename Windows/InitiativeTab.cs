@@ -33,11 +33,21 @@ internal sealed class InitiativeTab
     private readonly CombatantMenu _menu;
 
     /// <summary>Holds back Reveal and "Yes, remove", which can turn up under a menu that has just closed or a row that has moved.</summary>
-    private readonly PressGuard<(int MenuChoices, int Reveals)> _uncoveredGuard = new();
+    private readonly PressGuard<(int MenuChoices, Guid? Revealing)> _uncoveredGuard = new();
+
+    /// <summary>How long Reveal waits for its second press.</summary>
+    private static readonly TimeSpan RevealWait = TimeSpan.FromSeconds(3);
 
     private TimeSpan _now;
 
-    private int _reveals;
+    /// <summary>The combatant whose Reveal was pressed once, and when.</summary>
+    private (Guid Id, TimeSpan At)? _revealing;
+
+    /// <summary>The combatant last marked defeated or not from its row, so that a double click does not undo itself.</summary>
+    private (Guid Id, TimeSpan At)? _defeated;
+
+    /// <summary>The turn that the list last scrolled to.</summary>
+    private Guid? _scrolledTo;
 
     private IReadOnlyFight? _fight;
 
@@ -72,7 +82,13 @@ internal sealed class InitiativeTab
         var fight = _coordinator.Fight.Current;
         _now = TimeSpan.FromMilliseconds(Environment.TickCount64);
         _card.Follow(fight, _coordinator.CurrentFightView, _menu.Choices, _now);
-        _uncoveredGuard.Watch((_menu.Choices, _reveals), _now);
+        if (_revealing is { } asked
+            && (_now - asked.At >= RevealWait || fight is null || FightText.Find(fight, asked.Id) is not { Hidden: true }))
+        {
+            _revealing = null;
+        }
+
+        _uncoveredGuard.Watch((_menu.Choices, _revealing?.Id), _now);
 
         if (!ReferenceEquals(fight, _fight))
         {
@@ -181,6 +197,10 @@ internal sealed class InitiativeTab
                     Deferring: row.Deferring),
                 numberWidth,
                 withActions: false);
+            if (row.Id == view.ActingId)
+            {
+                KeepInView(view.TurnId);
+            }
         }
     }
 
@@ -222,20 +242,66 @@ internal sealed class InitiativeTab
                     combatant.Id == fight.ActingId,
                     combatant.Hidden,
                     combatant.Defeated,
-                    combatant.Deferring),
+                    combatant.Deferring,
+                    Revealing: _revealing?.Id == combatant.Id,
+                    CanDefeat: fight.Phase == FightPhase.Running),
                 numberWidth,
                 withActions: true);
-
-            if (pressed == InitiativeRowPress.Reveal && _uncoveredGuard.Allows(_now))
+            if (combatant.Id == fight.ActingId)
             {
-                _reveals++;
-                _coordinator.Fight.SetHidden(combatant.Id, false);
+                KeepInView(fight.TurnId);
+            }
+
+            if (pressed == InitiativeRowPress.Reveal)
+            {
+                Reveal(combatant.Id);
+            }
+            else if (pressed == InitiativeRowPress.Defeated)
+            {
+                ToggleDefeated(combatant);
             }
             else if (pressed == InitiativeRowPress.Menu)
             {
                 _menu.Open(combatant);
             }
         }
+    }
+
+    /// <summary>Scrolls to the row just drawn when its turn begins, but never moves rows from under the mouse.</summary>
+    private void KeepInView(Guid? turn)
+    {
+        if (turn == _scrolledTo || ImGui.IsWindowHovered() || ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup))
+        {
+            return;
+        }
+
+        ImGui.SetScrollHereY(0.35f);
+        _scrolledTo = turn;
+    }
+
+    /// <summary>Asks on the first press and reveals on the second, because players cannot unsee it.</summary>
+    private void Reveal(Guid id)
+    {
+        if (_revealing?.Id != id)
+        {
+            _revealing = (id, _now);
+        }
+        else if (_uncoveredGuard.Allows(_now))
+        {
+            _revealing = null;
+            _coordinator.Fight.SetHidden(id, false);
+        }
+    }
+
+    private void ToggleDefeated(Combatant combatant)
+    {
+        if (_defeated is { } last && last.Id == combatant.Id && _now - last.At < PressGuard<Guid>.Quiet)
+        {
+            return;
+        }
+
+        _defeated = (combatant.Id, _now);
+        _coordinator.Fight.SetDefeated(combatant.Id, !combatant.Defeated);
     }
 
     private void DrawControls(IReadOnlyFight fight, IReadOnlyList<TablePlayer> table)
@@ -281,7 +347,7 @@ internal sealed class InitiativeTab
         var endWidth = WrappingRow.ButtonWidth("End fight");
         row.Place(endWidth);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - endWidth);
-        if (ActionRow.Edged("End fight", Palette.Danger, Palette.Danger))
+        if (ActionRow.Danger("End fight"))
         {
             _confirmingEnd = true;
         }
@@ -291,7 +357,7 @@ internal sealed class InitiativeTab
     private bool Confirm(string question, string yes)
     {
         ImGui.TextWrapped(question);
-        var confirmed = ActionRow.Edged(yes, Palette.Danger, Palette.Danger) && _uncoveredGuard.Allows(_now);
+        var confirmed = ActionRow.Danger(yes) && _uncoveredGuard.Allows(_now);
         ImGui.SameLine();
         if (ActionRow.Secondary("Cancel") || confirmed)
         {

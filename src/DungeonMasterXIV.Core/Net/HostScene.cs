@@ -84,6 +84,34 @@ public sealed class HostScene
         return true;
     }
 
+    /// <summary>Puts an NPC already placed in the fight, setting one up if there is none.</summary>
+    public bool AddToFight(Guid id, int bonus)
+    {
+        if (!CanJoinTheFight(id) || bonus is < -Fight.MaxBonus or > Fight.MaxBonus)
+        {
+            return false;
+        }
+
+        // First, because a new fight lets go of bodies tied to one that could not be read.
+        _fight.New();
+        var before = (_fight.Current?.Combatants ?? []).Select(combatant => combatant.Id).ToHashSet();
+        if (_scene.Npcs.FirstOrDefault(npc => npc.Id == id) is not { } body
+            || !_fight.AddMonsters(Scene.NameInFight(body.Name), 1, bonus, body.Hidden))
+        {
+            return false;
+        }
+
+        var combatant = _fight.Current!.Combatants.First(c => !before.Contains(c.Id));
+        Changed(Edit(id, npc => Following(npc, combatant)));
+        FollowTheFight();
+        return true;
+    }
+
+    /// <summary>Whether this NPC is standing in the scene and has no combatant in the fight.</summary>
+    public bool CanJoinTheFight(Guid id) =>
+        _scene.Npcs.FirstOrDefault(npc => npc.Id == id) is { Down: false } npc
+        && _fight.Current?.Combatants.Any(c => c.Id == npc.Combatant) != true;
+
     /// <summary>Adds a body for a monster already in the fight, unless it has one.</summary>
     public bool AddBodyFor(Guid combatantId, SceneNpc body)
     {

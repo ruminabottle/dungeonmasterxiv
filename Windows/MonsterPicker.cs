@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using DungeonMasterXIV.Data;
 using DungeonMasterXIV.Net;
@@ -15,7 +16,7 @@ namespace DungeonMasterXIV.Windows;
 internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, ConfigurationStore configuration, UiFonts fonts)
 {
     private const int MostRows = 6;
-    private const int FewestRows = 3;
+    private const int FewestRows = 2;
 
     private string _typed = string.Empty;
 
@@ -42,7 +43,8 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
 
     public void ForgetRefusal() => _refusal = null;
 
-    public void Draw()
+    /// <summary>Draws the picker, whose list gets shorter in a small panel to leave this much room below.</summary>
+    public void Draw(float roomBelow)
     {
         FieldLabel.Draw(fonts, "Find a monster");
         if (ImGui.InputTextWithHint("##find-monster", "Type part of its name", ref _typed, DisplayName.MaxUtf8Bytes))
@@ -52,7 +54,7 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
             _toTop = true;
         }
 
-        DrawMatches();
+        DrawMatches(roomBelow + ImGui.GetFrameHeightWithSpacing());
 
         if (ActionRow.Secondary("Use my target"))
         {
@@ -77,14 +79,16 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
         }
     }
 
-    private void DrawMatches()
+    private void DrawMatches(float roomBelow)
     {
         var rowHeight = ImGui.GetTextLineHeightWithSpacing();
 
-        // Shorter in a small panel, to leave room for the two rows of buttons under it.
-        var room = ImGui.GetContentRegionAvail().Y - (3f * ImGui.GetFrameHeightWithSpacing());
+        using var padding = ImRaii.PushStyle(
+            ImGuiStyleVar.WindowPadding, new Vector2(ImGui.GetStyle().WindowPadding.X, Metrics.Step));
+        var edges = 2f * ImGui.GetStyle().WindowPadding.Y;
+        var room = ImGui.GetContentRegionAvail().Y - roomBelow - edges - ImGui.GetStyle().ItemSpacing.Y;
         var rows = Math.Clamp((int)(room / rowHeight), FewestRows, MostRows);
-        var size = new Vector2(0f, (rows * rowHeight) + (2f * ImGui.GetStyle().WindowPadding.Y));
+        var size = new Vector2(0f, (rows * rowHeight) + edges);
         using var list = ImRaii.Child("##monsters", size, true);
         if (!list.Success)
         {
@@ -121,7 +125,8 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
             ImGui.SetCursorPosY(top + (i * rowHeight));
             var match = matches[i];
             var label = Label(matches, i);
-            if (ImGui.Selectable($"{label}##{i}", match.Name == Picked?.Name && match.Look.ModelId == Picked.Look.ModelId && match.Look.Scale == Picked.Look.Scale))
+            var isPicked = match.Name == Picked?.Name && match.Look.ModelId == Picked.Look.ModelId && match.Look.Scale == Picked.Look.Scale;
+            if (DrawMatch($"{label}##{i}", isPicked))
             {
                 Picked = match;
                 _pickedLabel = label;
@@ -131,6 +136,34 @@ internal sealed class MonsterPicker(MonsterCatalog catalog, GamePlace place, Con
 
         ImGui.SetCursorPosY(top + (matches.Count * rowHeight));
         ImGui.Dummy(Vector2.Zero);
+    }
+
+    /// <summary>One monster. The one picked is gold with a tick, so that it stands out from the one under the mouse.</summary>
+    private bool DrawMatch(string label, bool isPicked)
+    {
+        if (!isPicked)
+        {
+            return ImGui.Selectable(label);
+        }
+
+        bool pressed;
+        using (ImRaii.PushColor(ImGuiCol.Header, Palette.GoldSurface)
+            .Push(ImGuiCol.HeaderHovered, Palette.GoldSurfaceHover)
+            .Push(ImGuiCol.HeaderActive, Palette.GoldSurfaceActive)
+            .Push(ImGuiCol.Text, Palette.GoldBright))
+        {
+            pressed = ImGui.Selectable(label, true);
+        }
+
+        var (top, end) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        using var icon = fonts.Icon.Push();
+        var tick = FontAwesomeIcon.Check.ToIconString();
+        var size = ImGui.CalcTextSize(tick);
+        ImGui.GetWindowDrawList().AddText(
+            new Vector2(end.X - size.X - (2f * Metrics.Step), (top.Y + end.Y - size.Y) / 2f),
+            ImGui.GetColorU32(Palette.GoldBright),
+            tick);
+        return pressed;
     }
 
     /// <summary>The monster's name, numbered when others share it but look different. Those are next to each other.</summary>

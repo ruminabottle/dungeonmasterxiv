@@ -29,6 +29,9 @@ internal static class FightText
 
     private const string Separator = " · ";
 
+    /// <summary>What adding an NPC to initiative also does while there is no fight.</summary>
+    public const string StartsAFight = "No fight yet, so this starts one. Players are told to roll.";
+
     public static string BonusRange => $"The bonus goes from -{Fight.MaxBonus} to +{Fight.MaxBonus}.";
 
     public static string Bonus(int bonus) => bonus.ToString("+0;-0", CultureInfo.InvariantCulture);

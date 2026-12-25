@@ -156,7 +156,12 @@ in the same place sees it. It is scenery: it does not walk, fight, or count for 
 
 - **Place here** can place several at once, 2 yalms apart, and **Add to initiative** puts each in the turn order
   with its own body. It starts setting up a fight if there is none.
+- **An NPC already placed can be added too,** from its controls, with a bonus. It keeps its body, and stays
+  hidden if it was.
+- While there is no fight, both say that adding starts one, because players are then told to roll, even if
+  every NPC added is hidden.
 - A monster already in the turn order can be given a body from its ⋯ menu. A player's own character cannot.
+  Placing the body, or cancelling, returns to the Initiative tab.
 - A tied body takes its name, and whether it is hidden, from its combatant. **A defeated one leaves the world,
   and returns if that is undone.** Whoever's turn it is has a marker over their name.
 - When a combatant is removed or the fight ends, its body stays as an ordinary NPC, or is removed if defeated.
@@ -166,6 +171,8 @@ in the same place sees it. It is scenery: it does not walk, fight, or count for 
 **Acceptance criteria**
 - **A-8.9** While a hidden combatant acts, mark the shown one defeated: players see no change until their turn
   order moves on.
+- **A-8.9a** Place a hidden NPC while a fight is being set up, then add it to initiative: nothing is sent to
+  any player.
 - **A-8.10** Place three and add them to initiative, defeat one, undo it, and end the fight: the bodies follow.
 
 ## Out of scope

@@ -23,12 +23,16 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
 
     private string? _refusal;
 
+    /// <summary>Whether to put the cursor back in the name, ready for the next monster.</summary>
+    private bool _toName;
+
     /// <summary>Empties the form for another fight.</summary>
     public void Reset()
     {
         Clear();
         _hidden = false;
         _refusal = null;
+        _toName = false;
     }
 
     public void ForgetRefusal() => _refusal = null;
@@ -53,12 +57,20 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
         // Placed by hand: SameLine would carry an input's text baseline over and push the next label down.
         var next = ImGui.GetCursorScreenPos();
         var edited = false;
+        var entered = false;
         var nameWidth = oneLine ? nameOnOneLine : available - fields;
         using (ImRaii.Group())
         {
             FieldLabel.Draw(fonts, "Add a monster");
             ImGui.SetNextItemWidth(nameWidth);
+            if (_toName)
+            {
+                ImGui.SetKeyboardFocusHere();
+                _toName = false;
+            }
+
             edited |= ImGui.InputText("##monster-name", ref _name, DisplayName.MaxUtf8Bytes);
+            entered |= Entered();
         }
 
         next.X += nameWidth + gap;
@@ -68,6 +80,7 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
             FieldLabel.Draw(fonts, "How many");
             ImGui.SetNextItemWidth(countWidth);
             edited |= ImGui.InputInt("##monster-count", ref _count, 0);
+            entered |= Entered();
         }
 
         next.X += countWidth + gap;
@@ -76,6 +89,7 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
         {
             FieldLabel.Draw(fonts, "Bonus");
             edited |= _bonus.Draw("##monster-bonus");
+            entered |= Entered();
         }
 
         if (edited)
@@ -96,6 +110,12 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
         else
         {
             DrawHiddenAndAdd(fight);
+        }
+
+        // Not after a mouse press: with the cursor in the name, the game's movement keys would type into it.
+        if (entered && !string.IsNullOrWhiteSpace(_name))
+        {
+            _toName = TryAdd(fight);
         }
 
         if (_refusal is { } refusal)
@@ -141,17 +161,27 @@ internal sealed class FightSetupView(HostFight host, UiFonts fonts)
         }
 
         ImGui.SameLine();
-        if (!ActionRow.Primary("Add"))
+        if (ActionRow.Primary("Add"))
         {
-            return;
-        }
-
-        _refusal = FightText.AddRefusal(_name, _count, _bonus.Value, fight.Combatants.Count);
-        if (_refusal is null && host.AddMonsters(_name, _count, _bonus.Value ?? 0, _hidden))
-        {
-            Clear();
+            TryAdd(fight);
         }
     }
+
+    private bool TryAdd(IReadOnlyFight fight)
+    {
+        _refusal = FightText.AddRefusal(_name, _count, _bonus.Value, fight.Combatants.Count);
+        if (_refusal is not null || !host.AddMonsters(_name, _count, _bonus.Value ?? 0, _hidden))
+        {
+            return false;
+        }
+
+        Clear();
+        return true;
+    }
+
+    /// <summary>Whether Enter was just pressed in the last field drawn.</summary>
+    private static bool Entered() => ImGui.IsItemDeactivated()
+        && (ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter));
 
     private void Add(IReadOnlyFight fight, TablePlayer player)
     {

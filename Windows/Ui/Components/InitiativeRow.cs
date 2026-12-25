@@ -7,6 +7,7 @@ using Dalamud.Interface.Utility.Raii;
 namespace DungeonMasterXIV.Windows.Ui.Components;
 
 /// <summary>What one row of the turn order says, and how it is marked.</summary>
+/// <remarks>Revealing means that Reveal was pressed once and asks again. CanDefeat offers the button that marks it defeated.</remarks>
 internal readonly record struct InitiativeRowContent(
     string Number,
     string Name,
@@ -15,13 +16,16 @@ internal readonly record struct InitiativeRowContent(
     bool Current = false,
     bool Hidden = false,
     bool Defeated = false,
-    bool Deferring = false);
+    bool Deferring = false,
+    bool Revealing = false,
+    bool CanDefeat = false);
 
 /// <summary>Which of a row's own buttons was pressed.</summary>
 internal enum InitiativeRowPress
 {
     None,
     Reveal,
+    Defeated,
     Menu,
 }
 
@@ -95,7 +99,12 @@ internal static class InitiativeRow
 
         ImGui.SetCursorScreenPos(start);
         ImGui.Dummy(size);
-        return pressed;
+
+        // On release, because ImGui closes popups at the end of the frame in which the button goes down.
+        return withActions && pressed == InitiativeRowPress.None && ImGui.IsWindowHovered()
+            && ImGui.IsMouseReleased(ImGuiMouseButton.Right) && ImGui.IsMouseHoveringRect(start, start + size)
+                ? InitiativeRowPress.Menu
+                : pressed;
     }
 
     /// <summary>Whether the notes fit whole beside the name, leaving it this much room or all it needs.</summary>
@@ -145,8 +154,12 @@ internal static class InitiativeRow
     private static float ActionsWidth(UiFonts fonts, InitiativeRowContent row)
     {
         using var meta = fonts.Meta.Push();
-        return MenuWidth + (2f * Metrics.Step) + (row.Hidden ? WrappingRow.ButtonWidth("Reveal") + Metrics.Step : 0f);
+        return MenuWidth + (2f * Metrics.Step)
+            + (HasDefeat(row) ? MenuWidth + Metrics.Step : 0f)
+            + (row.Hidden ? WrappingRow.ButtonWidth("Reveal?") + Metrics.Step : 0f);
     }
+
+    private static bool HasDefeat(InitiativeRowContent row) => row.CanDefeat || row.Defeated;
 
     /// <summary>The space above and below the buttons, so that the row's edge is as far from them on the right.</summary>
     private static float ActionInset(UiFonts fonts, float line)
@@ -163,23 +176,70 @@ internal static class InitiativeRow
         var size = new Vector2(MenuWidth, ImGui.GetFrameHeight());
         var y = top + ((line - size.Y) / 2f);
 
-        ImGui.SetCursorScreenPos(new Vector2(right - size.X, y));
-        // The icon is wider than the space between the usual paddings, which would push it to the right.
-        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(0f, ImGui.GetStyle().FramePadding.Y)))
-        using (fonts.Icon.Push())
+        var x = right - size.X;
+        if (IconButton(fonts, FontAwesomeIcon.EllipsisH, new Vector2(x, y), size, tooltip: null, quiet: false))
         {
-            if (ImGui.Button(FontAwesomeIcon.EllipsisH.ToIconString(), size))
+            pressed = InitiativeRowPress.Menu;
+        }
+
+        if (HasDefeat(row))
+        {
+            x -= size.X + Metrics.Step;
+            var (icon, tooltip) = row.Defeated
+                ? (FontAwesomeIcon.UndoAlt, "Undo defeated")
+                : (FontAwesomeIcon.Skull, "Mark defeated");
+            if (IconButton(fonts, icon, new Vector2(x, y), size, tooltip, quiet: !row.Current))
             {
-                pressed = InitiativeRowPress.Menu;
+                pressed = InitiativeRowPress.Defeated;
             }
         }
 
         if (row.Hidden)
         {
-            ImGui.SetCursorScreenPos(new Vector2(right - size.X - Metrics.Step - WrappingRow.ButtonWidth("Reveal"), y));
-            if (ActionRow.Secondary("Reveal"))
+            var label = row.Revealing ? "Reveal?###reveal" : "Reveal###reveal";
+            ImGui.SetCursorScreenPos(new Vector2(x - Metrics.Step - WrappingRow.ButtonWidth(label), y));
+            if (row.Revealing ? ActionRow.Warned(label, Palette.Warning) : ActionRow.Secondary(label))
             {
                 pressed = InitiativeRowPress.Reveal;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip(row.Revealing ? "Press again to show it to every player" : "Show it to every player");
+            }
+        }
+
+        return pressed;
+    }
+
+    /// <summary>A button with only an icon. A quiet one has no edge until the mouse is over it.</summary>
+    private static bool IconButton(
+        UiFonts fonts, FontAwesomeIcon icon, Vector2 position, Vector2 size, string? tooltip, bool quiet)
+    {
+        ImGui.SetCursorScreenPos(position);
+        bool pressed;
+
+        // The icon is wider than the space between the usual paddings, which would push it to the right.
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(0f, ImGui.GetStyle().FramePadding.Y)))
+        using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero, quiet)
+            .Push(ImGuiCol.Border, Vector4.Zero, quiet)
+            .Push(ImGuiCol.Text, Palette.TextMuted, quiet))
+        using (fonts.Icon.Push())
+        {
+            pressed = ImGui.Button(icon.ToIconString(), size);
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            if (quiet)
+            {
+                ImGui.GetWindowDrawList().AddRect(
+                    position, position + size, ImGui.GetColorU32(Palette.RuleStrong), Metrics.ControlRounding);
+            }
+
+            if (tooltip is not null)
+            {
+                ImGui.SetTooltip(tooltip);
             }
         }
 
