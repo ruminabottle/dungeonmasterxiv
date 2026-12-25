@@ -1,0 +1,400 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using DungeonMasterXIV.Data;
+using DungeonMasterXIV.Net;
+using DungeonMasterXIV.Scenes;
+using DungeonMasterXIV.Services;
+using DungeonMasterXIV.Windows.Ui;
+using DungeonMasterXIV.Windows.Ui.Components;
+
+namespace DungeonMasterXIV.Windows;
+
+/// <summary>The panel's Scene tab, for the DM: the NPCs in the world, the controls for one, and the form for adding more.</summary>
+internal sealed class SceneTab
+{
+    private const float NudgeStep = 0.25f;
+
+    private readonly HostScene _scene;
+
+    private readonly GamePlace _place;
+
+    private readonly WorldNpcs _world;
+
+    private readonly UiFonts _fonts;
+
+    private readonly MonsterPicker _picker;
+
+    /// <summary>Holds back a second press where the first one changed what the button under it does.</summary>
+    private readonly PressGuard<(Guid? Open, bool Hidden, bool Removing, int Placed)> _guard = new();
+
+    private TimeSpan _now;
+
+    private Guid? _open;
+
+    private string _name = string.Empty;
+
+    private string? _nameRefusal;
+
+    private bool _removing;
+
+    /// <summary>Whether the add form is open, or null while nobody has chosen: open until there is an NPC.</summary>
+    private bool? _adding;
+
+    private bool _addHidden;
+
+    private string? _addRefusal;
+
+    public SceneTab(
+        SessionCoordinator coordinator,
+        UiFonts fonts,
+        ConfigurationStore configuration,
+        MonsterCatalog catalog,
+        GamePlace place,
+        WorldNpcs world)
+    {
+        _scene = coordinator.Scene;
+        _fonts = fonts;
+        _place = place;
+        _world = world;
+        _picker = new MonsterPicker(catalog, place, configuration, fonts);
+    }
+
+    /// <summary>Drops what belonged to a session that is over. Runs every tick, shown or not.</summary>
+    public void Follow(bool hosting)
+    {
+        if (!hosting && (_adding is not null || _open is not null || _addHidden || _picker.Picked is not null))
+        {
+            Close();
+            _adding = null;
+            _addHidden = false;
+            _addRefusal = null;
+            _picker.Reset();
+        }
+    }
+
+    public void Draw()
+    {
+        var blocked = _place.Blocked;
+        var here = blocked is null ? _place.Current : null;
+        var open = _scene.Npcs.FirstOrDefault(npc => npc.Id == _open);
+        if (open is null)
+        {
+            Close();
+        }
+
+        _now = TimeSpan.FromMilliseconds(Environment.TickCount64);
+        _guard.Watch((_open, open?.Hidden == true, _removing, _scene.Npcs.Count), _now);
+
+        var unavailable = _world.Problem
+            ?? (blocked is not null ? $"NPCs can't be placed {blocked}."
+                : here is null ? "NPCs can't be placed here, because the game doesn't say exactly where you are."
+                : null);
+        DrawNotices(unavailable);
+
+        if (_scene.Npcs.Count == 0)
+        {
+            EmptyState.Draw(_fonts, "No NPCs yet", "Pick a monster, stand where you want it, and place it.");
+        }
+
+        // A copy, because the controls below change the list.
+        foreach (var npc in _scene.Npcs.ToList())
+        {
+            using var id = ImRaii.PushId(npc.Id.GetHashCode());
+            DrawRow(npc, here);
+            if (npc.Id == _open)
+            {
+                DrawEditor(npc, unavailable);
+            }
+        }
+
+        ImGui.Dummy(new Vector2(0f, Metrics.Step));
+        DrawAdding(here, unavailable);
+    }
+
+    private void DrawNotices(string? unavailable)
+    {
+        using var meta = _fonts.Meta.Push();
+        if (unavailable is not null)
+        {
+            using (_fonts.Icon.Push())
+            {
+                ImGui.TextColored(Palette.Warning, FontAwesomeIcon.ExclamationTriangle.ToIconString());
+            }
+
+            ImGui.SameLine();
+            FittedText.Draw(unavailable, ImGui.GetContentRegionAvail().X, Palette.Text);
+        }
+
+        FittedText.Draw("Only you can see these for now. Players can't yet.", ImGui.GetContentRegionAvail().X, Palette.TextMuted);
+    }
+
+    /// <summary>One NPC, which opens or closes its controls when pressed.</summary>
+    private void DrawRow(SceneNpc npc, Place? here)
+    {
+        var start = ImGui.GetCursorScreenPos();
+        var size = new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight());
+        var isOpen = npc.Id == _open;
+        if (ImGui.InvisibleButton("##row", size))
+        {
+            Close();
+            if (!isOpen)
+            {
+                _open = npc.Id;
+                _name = npc.Name;
+                _adding = false;
+            }
+        }
+
+        var after = ImGui.GetCursorScreenPos();
+        var hovered = ImGui.IsItemHovered();
+        if (npc.Hidden || isOpen || hovered)
+        {
+            var list = ImGui.GetWindowDrawList();
+            list.AddRectFilled(
+                start,
+                start + size,
+                ImGui.GetColorU32(npc.Hidden ? Palette.PrivateSurface : Palette.SurfaceHover),
+                Metrics.ControlRounding);
+            list.AddRect(
+                start,
+                start + size,
+                ImGui.GetColorU32(isOpen || hovered ? Palette.Gold : Palette.PrivateRule),
+                Metrics.ControlRounding);
+        }
+
+        var padding = 2f * Metrics.Step;
+        var room = size.X - (2f * padding);
+        var note = Note(npc, here);
+        float noteWidth;
+        using (_fonts.Meta.Push())
+        {
+            noteWidth = MathF.Min(ImGui.CalcTextSize(note).X, room / 2f);
+            if (note.Length > 0)
+            {
+                ImGui.SetCursorScreenPos(new Vector2(start.X + padding + room - noteWidth, Centred(start.Y, size.Y)));
+                FittedText.Draw(note, noteWidth + 1f, npc.Hidden ? Palette.PrivateText : Palette.TextMuted);
+            }
+        }
+
+        ImGui.SetCursorScreenPos(new Vector2(start.X + padding, Centred(start.Y, size.Y)));
+        FittedText.Draw(
+            npc.Name.Length > 0 ? new NamedLine(string.Empty, npc.Name, string.Empty) : "No name",
+            room - (noteWidth > 0f ? noteWidth + padding : 0f),
+            npc.Name.Length == 0 ? Palette.TextMuted : npc.Hidden ? Palette.PrivateText : Palette.Text);
+        ImGui.SetCursorScreenPos(after);
+        ImGui.Dummy(Vector2.Zero);
+    }
+
+    private string Note(SceneNpc npc, Place? here)
+    {
+        var where = npc.Place == here ? null
+            : npc.Place.Zone == here?.Zone ? $"another copy of {_place.ZoneName(npc.Place.Zone)}"
+            : _place.ZoneName(npc.Place.Zone);
+        return string.Join(" · ", new[] { npc.Hidden ? "hidden" : null, where }.Where(part => !string.IsNullOrEmpty(part)));
+    }
+
+    private void DrawEditor(SceneNpc npc, string? unavailable)
+    {
+        using var indent = ImRaii.PushIndent(2f * Metrics.Step, false);
+
+        if (_removing)
+        {
+            ImGui.TextWrapped(npc.Name.Length > 0 ? $"Remove {npc.Name}?" : "Remove this NPC?");
+            var yes = ActionRow.Edged("Yes, remove", Palette.Danger, Palette.Danger) && _guard.Allows(_now);
+            ImGui.SameLine();
+            if (ActionRow.Secondary("Cancel") || yes)
+            {
+                _removing = false;
+            }
+
+            if (yes)
+            {
+                _scene.Remove(npc.Id);
+            }
+
+            return;
+        }
+
+        DrawName(npc);
+        DrawFacingAndSize(npc);
+        DrawNudges(npc);
+
+        var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
+        if (row.Button("Move here", unavailable: unavailable)
+            && _place.Current is { } here
+            && _place.Standing is { } standing)
+        {
+            _scene.Change(npc.Id, moved => moved.At(standing.Position) with
+            {
+                Place = here,
+                Facing = Scene.Turned(standing.Facing),
+            });
+        }
+
+        if (row.Button(npc.Hidden ? "Reveal###hidden" : "Hide###hidden") && _guard.Allows(_now))
+        {
+            _scene.Change(npc.Id, changed => changed with { Hidden = !npc.Hidden });
+        }
+
+        row.Place(WrappingRow.ButtonWidth("Remove"));
+        if (ActionRow.Edged("Remove", Palette.Danger, Palette.Danger))
+        {
+            _removing = true;
+        }
+
+        ImGui.Dummy(new Vector2(0f, Metrics.Step));
+    }
+
+    private void DrawName(SceneNpc npc)
+    {
+        FieldLabel.Draw(_fonts, "Name shown above it");
+        if (ImGui.InputTextWithHint("##name", "No name", ref _name, DisplayName.MaxUtf8Bytes))
+        {
+            var clean = Scene.CleanName(_name);
+            _nameRefusal = clean is null ? FightText.NameRefusal(_name.Trim()) : null;
+            if (clean is not null)
+            {
+                _scene.Change(npc.Id, changed => changed with { Name = clean });
+            }
+        }
+
+        if (_nameRefusal is { } refusal)
+        {
+            Banner.Refusal(refusal);
+        }
+    }
+
+    private void DrawFacingAndSize(SceneNpc npc)
+    {
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var width = (ImGui.GetContentRegionAvail().X - gap) / 2f;
+        var next = ImGui.GetCursorScreenPos();
+
+        using (ImRaii.Group())
+        {
+            FieldLabel.Draw(_fonts, "Facing");
+            var degrees = float.RadiansToDegrees(npc.Facing);
+            ImGui.SetNextItemWidth(width);
+            if (ImGui.SliderFloat("##facing", ref degrees, -180f, 180f, "%.0f°", ImGuiSliderFlags.AlwaysClamp))
+            {
+                _scene.Change(npc.Id, changed => changed with { Facing = Scene.Turned(float.DegreesToRadians(degrees)) });
+            }
+        }
+
+        next.X += width + gap;
+        ImGui.SetCursorScreenPos(next);
+        using (ImRaii.Group())
+        {
+            FieldLabel.Draw(_fonts, "Size");
+            var size = npc.Size;
+            ImGui.SetNextItemWidth(width);
+            if (ImGui.SliderFloat(
+                "##size", ref size, Scene.MinSize, Scene.MaxSize, "%.2f×", ImGuiSliderFlags.AlwaysClamp | ImGuiSliderFlags.Logarithmic))
+            {
+                _scene.Change(npc.Id, changed => changed with { Size = size });
+            }
+        }
+    }
+
+    /// <summary>Small moves, as the NPC sees them, so they mean the same wherever the camera is.</summary>
+    private void DrawNudges(SceneNpc npc)
+    {
+        using (_fonts.Meta.Push())
+        {
+            ImGui.TextColored(Palette.TextMuted, "Nudge, from where it's facing");
+        }
+
+        var forward = new Vector3(MathF.Sin(npc.Facing), 0f, MathF.Cos(npc.Facing));
+        var left = new Vector3(forward.Z, 0f, -forward.X);
+        var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
+        Nudge(ref row, "Forward", forward);
+        Nudge(ref row, "Back", -forward);
+        Nudge(ref row, "Left", left);
+        Nudge(ref row, "Right", -left);
+        Nudge(ref row, "Up", Vector3.UnitY);
+        Nudge(ref row, "Down", -Vector3.UnitY);
+
+        void Nudge(ref WrappingRow buttons, string label, Vector3 direction)
+        {
+            if (buttons.Button(label))
+            {
+                _scene.Change(npc.Id, moved => moved.At(moved.Position + (direction * NudgeStep)));
+            }
+        }
+    }
+
+    private void DrawAdding(Place? here, string? unavailable)
+    {
+        var adding = _adding ?? _scene.Npcs.Count == 0;
+        if (!adding)
+        {
+            if (ActionRow.Secondary("+ Add"))
+            {
+                Close();
+                _adding = true;
+                _addRefusal = null;
+            }
+
+            return;
+        }
+
+        _picker.Draw();
+
+        var problem = unavailable
+            ?? (_scene.IsFull ? $"All {Scene.MaxNpcs} NPCs are placed. Remove one to add another."
+                : _picker.Picked is null ? "Pick a monster first"
+                : null);
+        var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
+        if (row.Button("Place here", primary: true, unavailable: problem) && _guard.Allows(_now))
+        {
+            Place(here);
+        }
+
+        row.Place(ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("Hidden").X);
+        ImGui.Checkbox("Hidden", ref _addHidden);
+
+        if (_scene.Npcs.Count > 0 && row.Button("Done adding"))
+        {
+            _adding = false;
+        }
+
+        if (_addRefusal is { } refusal)
+        {
+            Banner.Refusal(refusal);
+        }
+    }
+
+    private void Place(Place? here)
+    {
+        // Set even when it was already open by itself, so that placing the first one does not close it.
+        _adding = true;
+        var added = here is not null && _place.Standing is { } standing && _picker.Picked is { } picked
+            ? _scene.Add(new SceneNpc(
+                Guid.Empty,
+                Scene.CleanName(picked.Name) ?? string.Empty,
+                picked.Look,
+                here,
+                standing.Position.X,
+                standing.Position.Y,
+                standing.Position.Z,
+                Scene.Turned(standing.Facing),
+                1f,
+                _addHidden))
+            : null;
+        _addRefusal = added is null ? "That couldn't be placed. Try another monster or another spot." : null;
+    }
+
+    private void Close()
+    {
+        _open = null;
+        _name = string.Empty;
+        _nameRefusal = null;
+        _removing = false;
+    }
+
+    private static float Centred(float top, float height) => top + ((height - ImGui.GetTextLineHeight()) / 2f);
+}

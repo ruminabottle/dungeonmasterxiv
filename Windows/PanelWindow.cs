@@ -27,6 +27,7 @@ internal sealed class PanelWindow : ThemedWindow
     private ChatTab? _chat;
     private SessionTab? _session;
     private InitiativeTab? _initiative;
+    private SceneTab? _scene;
     private SettingsTab? _settings;
 
     private Vector2? _position;
@@ -46,12 +47,17 @@ internal sealed class PanelWindow : ThemedWindow
 
     private PluginSettings Settings => _configurationStore.Configuration.Settings;
 
+    /// <summary>The tab on show. Scene is only for a DM who is hosting; the choice is kept for when they next are.</summary>
+    private PanelTab ShownTab =>
+        Settings.SelectedTab == PanelTab.Scene && !_coordinator.InAHostedSession ? PanelTab.Session : Settings.SelectedTab;
+
     /// <summary>Supplies the tabs once they exist; the Chat tab needs this window to switch to Session.</summary>
-    public void Attach(ChatTab chat, SessionTab session, InitiativeTab initiative, SettingsTab settings)
+    public void Attach(ChatTab chat, SessionTab session, InitiativeTab initiative, SceneTab scene, SettingsTab settings)
     {
         _chat = chat;
         _session = session;
         _initiative = initiative;
+        _scene = scene;
         _settings = settings;
     }
 
@@ -137,13 +143,16 @@ internal sealed class PanelWindow : ThemedWindow
             return;
         }
 
-        switch (Settings.SelectedTab)
+        switch (ShownTab)
         {
             case PanelTab.Chat:
                 _chat?.Draw();
                 break;
             case PanelTab.Initiative:
                 _initiative?.Draw();
+                break;
+            case PanelTab.Scene:
+                _scene?.Draw();
                 break;
             case PanelTab.Settings:
                 _settings?.Draw();
@@ -183,7 +192,7 @@ internal sealed class PanelWindow : ThemedWindow
 
     private void DrawRail(bool collapsed)
     {
-        var selected = collapsed ? (PanelTab?)null : Settings.SelectedTab;
+        var selected = collapsed ? (PanelTab?)null : ShownTab;
 
         if (RailButton.Draw(Fonts, FontAwesomeIcon.Comments, "Chat", selected == PanelTab.Chat))
         {
@@ -200,6 +209,12 @@ internal sealed class PanelWindow : ThemedWindow
         if (RailButton.Draw(Fonts, FontAwesomeIcon.FistRaised, "Initiative", selected == PanelTab.Initiative))
         {
             Show(PanelTab.Initiative);
+        }
+
+        if (_coordinator.InAHostedSession
+            && RailButton.Draw(Fonts, FontAwesomeIcon.Dragon, "Scene", selected == PanelTab.Scene))
+        {
+            Show(PanelTab.Scene);
         }
 
         if (!collapsed)

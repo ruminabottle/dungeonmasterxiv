@@ -203,7 +203,7 @@ internal static class FightText
         : bonus is null ? BonusRange
         : FullRefusal(count, alreadyIn);
 
-    private static string NameRefusal(string name) =>
+    internal static string NameRefusal(string name) =>
         DisplayName.IsReserved(name) ? "That name is kept for the DM."
         : new StringInfo(name).LengthInTextElements > DisplayName.MaxLength
             || Encoding.UTF8.GetByteCount(name) >= DisplayName.MaxUtf8Bytes

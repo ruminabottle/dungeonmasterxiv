@@ -34,6 +34,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CampaignSaver _campaignSaver;
     private readonly JoinFlowView _joinFlow;
     private readonly InitiativeTab _initiativeTab;
+    private readonly SceneTab _sceneTab;
+    private readonly GamePlace _place;
+    private readonly WorldNpcs _worldNpcs;
     private readonly CommandDispatcher _commandDispatcher;
     private readonly TurnAlerts _turnAlerts = new();
     private readonly GameChatAlerts _gameChatAlerts;
@@ -45,7 +48,12 @@ public sealed class Plugin : IDalamudPlugin
         IPluginLog log,
         IFramework framework,
         IObjectTable objects,
-        IChatGui chat)
+        IChatGui chat,
+        ITargetManager targets,
+        IClientState clientState,
+        ICondition condition,
+        IGameGui gameGui,
+        IDataManager data)
     {
         _log = log;
         _gameChatAlerts = new GameChatAlerts(chat, log);
@@ -84,12 +92,21 @@ public sealed class Plugin : IDalamudPlugin
             NameWeSendAs(characterName),
             () => _configurationStore.Configuration.Settings.Relink,
             SessionEndChoiceFor(pluginInterface.ConfigDirectory));
+        _place = new GamePlace(objects, targets, clientState, condition, data, log);
+        _worldNpcs = new WorldNpcs(framework, gameGui, log);
+        var monsters = new MonsterCatalog(
+            data,
+            Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Data", "Monsters", "monsters.csv"),
+            _configurationStore.Configuration.Settings.KnownMonsters,
+            log);
+        _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs);
         var audience = new AudienceChoice();
         _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
         _panel.Attach(
             new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
             new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _campaignSaver, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
             _initiativeTab,
+            _sceneTab,
             SettingsTabFor(characterName, pluginInterface.ConfigDirectory));
         _commandDispatcher = new CommandDispatcher(_panel.Toggle, OpenSettingsTab);
 
@@ -176,6 +193,11 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenConfigUi += OpenSettingsTab;
         _unwind.Push("config UI handler", () => pluginInterface.UiBuilder.OpenConfigUi -= OpenSettingsTab);
 
+        _unwind.Push("NPCs in the world", _worldNpcs.Dispose);
+
+        pluginInterface.UiBuilder.Draw += _worldNpcs.DrawNames;
+        _unwind.Push("NPC names", () => pluginInterface.UiBuilder.Draw -= _worldNpcs.DrawNames);
+
         framework.Update += OnFrameworkUpdate;
         _unwind.Push("framework update handler", () => framework.Update -= OnFrameworkUpdate);
     }
@@ -208,6 +230,17 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         RememberWhoWeAre();
+        ShowNpcs(framework.UpdateDelta);
+    }
+
+    private void ShowNpcs(TimeSpan elapsed)
+    {
+        var hosting = _sessionCoordinator.InAHostedSession;
+        _sceneTab.Follow(hosting);
+
+        var npcs = _sessionCoordinator.Scene.Npcs;
+        var here = hosting && npcs.Count > 0 && _place.Blocked is null ? _place.Current : null;
+        _worldNpcs.Show(npcs, here, elapsed);
     }
 
     // Heard even when switched off, so that switching it on does not bring up what has passed.
