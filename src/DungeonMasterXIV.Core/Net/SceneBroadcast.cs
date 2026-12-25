@@ -11,6 +11,10 @@ internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience aud
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(250);
 
     private readonly Dictionary<PeerCode, SceneView> _sent = new();
+
+    /// <summary>The id players know each visible NPC by.</summary>
+    private readonly Dictionary<Guid, Guid> _shownAs = new();
+
     private TimeSpan _sinceSent = Interval;
     private bool _due;
 
@@ -35,7 +39,7 @@ internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience aud
     public void PublishTo(AdmittedPeer peer, Scene scene)
     {
         _sent.Remove(peer.PeerCode);
-        SendIfChanged(peer, SceneView.For(scene));
+        SendIfChanged(peer, SceneView.For(scene, _shownAs));
     }
 
     /// <summary>Sends every member their view at once, even if nothing has changed.</summary>
@@ -48,6 +52,7 @@ internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience aud
     public void Clear()
     {
         _sent.Clear();
+        _shownAs.Clear();
         _sinceSent = Interval;
         _due = false;
     }
@@ -68,7 +73,7 @@ internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience aud
             _sent.Remove(departed);
         }
 
-        var view = SceneView.For(scene);
+        var view = SceneView.For(scene, _shownAs);
         foreach (var peer in audience.Recipients)
         {
             // Only a real send starts the wait, so a hidden NPC's changes never delay a visible one's.

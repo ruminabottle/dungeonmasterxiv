@@ -29,7 +29,20 @@ public sealed class AHiddenNpcSendsPlayersNothingTests
 
         Assert.True(host.Scene.Change(beak.Id, npc => npc with { Hidden = false }));
         Assert.Equal(sent + 1, transport.Sent.Count);
-        Assert.Equal(beak with { X = 40f, Size = 2f, Hidden = false }, Assert.Single(LastView().Npcs));
+        var first = Assert.Single(LastView().Npcs);
+        Assert.Equal(beak with { Id = first.Id, X = 40f, Size = 2f, Hidden = false }, first);
+
+        // Under a new id, or players could tell that it is the one they saw before.
+        Hide(true);
+        Assert.Empty(LastView().Npcs);
+        Hide(false);
+        Assert.NotEqual(first.Id, Assert.Single(LastView().Npcs).Id);
+
+        void Hide(bool hidden)
+        {
+            Assert.True(host.Scene.Change(beak.Id, npc => npc with { Hidden = hidden }));
+            host.Tick(TimeSpan.FromSeconds(1), BaseChatFixture.Now);
+        }
 
         SceneNpc Placed(string name) => host.Scene.Add(new SceneNpc(
             Guid.Empty,

@@ -19,6 +19,13 @@ public sealed unsafe class WorldNpcs : IDisposable
     /// <summary>How many times one NPC is made again after the game deletes it, before it is left out.</summary>
     private const int MaxRemakes = 3;
 
+    /// <summary>How many can be made in a burst, and how many a second after that. It holds for all NPCs together,
+    /// because a DM's plugin that has been tampered with could otherwise have a player's game make them without end.</summary>
+    private const float MaxBurst = 2f * Scene.MaxNpcs;
+    private const float MadePerSecond = 2f;
+
+    private const int MaxWarnings = 20;
+
     private const float HiddenAlpha = 0.4f;
     private const float NameFadesFrom = 15f;
     private const float NameGoneAt = 30f;
@@ -37,6 +44,10 @@ public sealed unsafe class WorldNpcs : IDisposable
     private readonly Func<MonsterLook, MonsterLook?> _known;
 
     private bool _namesOff;
+
+    private float _canMake = MaxBurst;
+
+    private int _warnings;
 
     private bool _disposed;
 
@@ -152,13 +163,14 @@ public sealed unsafe class WorldNpcs : IDisposable
 
     private void Match(IReadOnlyList<SceneNpc> wanted, Place? here, TimeSpan elapsed)
     {
+        _canMake = MathF.Min(MaxBurst, _canMake + ((float)elapsed.TotalSeconds * MadePerSecond));
         var present = here is null
             ? []
             : wanted.Where(npc => npc.Place == here).DistinctBy(npc => npc.Id).ToDictionary(npc => npc.Id);
 
         foreach (var (id, actor) in _actors.ToList())
         {
-            if (!present.TryGetValue(id, out var npc) || npc.Look != actor.Npc.Look)
+            if (!present.TryGetValue(id, out var npc) || !IsSameMonster(npc.Look, actor.Npc.Look))
             {
                 Remove(actor);
                 _actors.Remove(id);
@@ -182,6 +194,10 @@ public sealed unsafe class WorldNpcs : IDisposable
             Update(actor, npc, elapsed);
         }
     }
+
+    // Not by the size sent with it, which is never used: this game's own is.
+    private static bool IsSameMonster(MonsterLook one, MonsterLook other) =>
+        one.BaseId == other.BaseId && one.NameId == other.NameId && one.ModelId == other.ModelId;
 
     private void ForgetIfGone(Actor actor)
     {
@@ -257,7 +273,14 @@ public sealed unsafe class WorldNpcs : IDisposable
             return;
         }
 
+        // Tried again next tick.
+        if (_canMake < 1f)
+        {
+            return;
+        }
+
         RequireNativeFunctions();
+        _canMake--;
         actor.Made++;
         var manager = ClientObjectManager.Instance();
         var slot = manager is null ? NoSlot : manager->CreateBattleCharacter();
@@ -402,6 +425,11 @@ public sealed unsafe class WorldNpcs : IDisposable
     private void GiveUp(Actor actor, string why)
     {
         actor.GaveUp = true;
+        if (++_warnings > MaxWarnings)
+        {
+            return;
+        }
+
         _log.Warning("An NPC (monster {BaseId}) is left out: {Why}.", actor.Npc.Look.BaseId, why);
     }
 

@@ -26,6 +26,9 @@ internal sealed class SessionTab
 
     private readonly CampaignSaver _campaignSaver;
 
+    /// <summary>Why this player does not see the DM's NPCs, or null when they do.</summary>
+    private readonly Func<string?> _whyNoNpcs;
+
     private readonly HostCampaignPicker _campaignPicker;
 
     private readonly AdmissionPromptView _admissionPrompts;
@@ -46,6 +49,7 @@ internal sealed class SessionTab
         UiFonts fonts,
         HostingCampaign hosting,
         CampaignSaver campaignSaver,
+        Func<string?> whyNoNpcs,
         JoinFlowView joinFlow,
         AudienceChoice audience,
         Action showChat)
@@ -54,6 +58,7 @@ internal sealed class SessionTab
         _fonts = fonts;
         _hosting = hosting;
         _campaignSaver = campaignSaver;
+        _whyNoNpcs = whyNoNpcs;
         _joinFlow = joinFlow;
         _audience = audience;
         _showChat = showChat;
@@ -73,6 +78,10 @@ internal sealed class SessionTab
         {
             _joinFlow.DrawStatus();
             DrawPeople(host: false);
+            if (_coordinator.CurrentSceneView.Npcs.Count > 0 && _whyNoNpcs() is { } why)
+            {
+                Banner.Draw(_fonts, BannerKind.Info, why);
+            }
         }
         else
         {

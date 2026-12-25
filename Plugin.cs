@@ -108,7 +108,7 @@ public sealed class Plugin : IDalamudPlugin
         _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
         _panel.Attach(
             new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
-            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _campaignSaver, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
+            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _campaignSaver, WhyNoNpcs, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
             _initiativeTab,
             _sceneTab,
             SettingsTabFor(characterName, pluginInterface.ConfigDirectory));
@@ -244,6 +244,11 @@ public sealed class Plugin : IDalamudPlugin
         _sceneTab.Follow(_sessionCoordinator.InAHostedSession);
         _npcGrab.Tick(framework.UpdateDelta);
     }
+
+    private string? WhyNoNpcs() =>
+        !_configurationStore.Configuration.Settings.ShowNpcs
+            ? "Your DM has placed NPCs in the world. You have them turned off in Settings."
+            : _worldNpcs.Problem;
 
     /// <summary>Has a tick of its own, so that a failure elsewhere in the plugin never leaves NPCs out in a duty or cutscene.</summary>
     private void ShowNpcs(IFramework framework)

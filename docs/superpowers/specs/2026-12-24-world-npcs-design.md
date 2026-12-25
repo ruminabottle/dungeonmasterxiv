@@ -173,8 +173,8 @@ nothing special.
 
 - NPCs appear when the player is in the same place, and vanish when they leave it.
 - **A player can turn this off** with "Show the NPCs my DM places in the world", on by default. **(call)**
-- If the game version cannot show NPCs, Settings says so under that box. Players have no Scene tab. The
-  approved design had the Session tab say when NPCs are off or unavailable, and that was not built.
+- If the game version cannot show NPCs, Settings says so under that box. Players have no Scene tab. While
+  the DM has NPCs out, the Session tab says when they are off or cannot be shown.
 
 ## Being in the same place
 

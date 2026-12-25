@@ -70,8 +70,8 @@ in the same place sees it. It is scenery: it does not walk, fight, or count for 
 - An NPC can be placed hidden, and hidden or revealed later. The DM sees a hidden one faintly.
 - **Hidden means absent from what is sent** (product-overview D-13). Adding, changing or removing a hidden
   NPC sends players nothing, and never delays what they are sent about the others.
-- What players are sent is ordered by the random ids, so a revealed NPC does not show that it was there
-  earlier.
+- Players know an NPC by a random id that changes each time it comes into sight, and are sent NPCs in the
+  order of those ids. So a revealed NPC does not show that it was there earlier, or that they saw it before.
 
 **Acceptance criteria**
 - **A-8.4** The DM adds, moves and removes a hidden NPC: nothing is sent to any player. The DM reveals one:
@@ -119,6 +119,7 @@ in the same place sees it. It is scenery: it does not walk, fight, or count for 
 **Acceptance criteria**
 - **A-8.7** A player who joins after NPCs were placed sees the same ones, in the same spots, as a player who
   was there throughout.
+- **A-8.7b** NPCs are made in a burst of at most 16 and then 2 a second, whatever a player's client is sent.
 - **A-8.7a** A received scene with a non-finite position, an unknown monster or too many NPCs: the bad ones
   are never made, and the game keeps running.
 
