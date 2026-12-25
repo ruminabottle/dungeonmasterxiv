@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 
 namespace DungeonMasterXIV.Windows.Ui.Components;
 
@@ -43,7 +44,7 @@ internal static class InitiativeRow
         var width = ImGui.GetContentRegionAvail().X;
         var line = Height;
         var nameLeft = start.X + (4f * Metrics.Step) + MarkerWidth + numberWidth;
-        var end = start.X + width - (2f * Metrics.Step);
+        var end = start.X + width - (withActions ? ActionInset(fonts, line) : 2f * Metrics.Step);
         var nameEnd = end - (withActions ? ActionsWidth(fonts, row) : 0f);
 
         float noteWidth;
@@ -147,6 +148,13 @@ internal static class InitiativeRow
         return MenuWidth + (2f * Metrics.Step) + (row.Hidden ? WrappingRow.ButtonWidth("Reveal") + Metrics.Step : 0f);
     }
 
+    /// <summary>The space above and below the buttons, so that the row's edge is as far from them on the right.</summary>
+    private static float ActionInset(UiFonts fonts, float line)
+    {
+        using var meta = fonts.Meta.Push();
+        return MathF.Max((line - ImGui.GetFrameHeight()) / 2f, 1f);
+    }
+
     private static InitiativeRowPress DrawActions(
         UiFonts fonts, InitiativeRowContent row, float top, float line, float right)
     {
@@ -156,6 +164,8 @@ internal static class InitiativeRow
         var y = top + ((line - size.Y) / 2f);
 
         ImGui.SetCursorScreenPos(new Vector2(right - size.X, y));
+        // The icon is wider than the space between the usual paddings, which would push it to the right.
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(0f, ImGui.GetStyle().FramePadding.Y)))
         using (fonts.Icon.Push())
         {
             if (ImGui.Button(FontAwesomeIcon.EllipsisH.ToIconString(), size))
