@@ -66,7 +66,7 @@ internal sealed class FightCardView
         _dmRollGuard.Watch(
             (fight?.Phase,
                 fight is not null && FightText.AnyoneToRollFor(fight, monstersOnly: true),
-                fight is not null && FightText.AnyoneToRollFor(fight, monstersOnly: false),
+                fight is not null && FightText.AnyPlayerToRollFor(fight),
                 menuChoices),
             now);
         var canComeIn = FightText.CanComeIn(view);
@@ -134,7 +134,7 @@ internal sealed class FightCardView
         }
     }
 
-    /// <summary>The DM's roll buttons: always there in setup, and during the fight only while someone needs them.</summary>
+    /// <summary>The DM's roll buttons: always there in setup, and during the fight only while each has something of its own to do.</summary>
     private void DrawRolls(ref WrappingRow row, IReadOnlyFight fight)
     {
         var monsters = FightText.AnyoneToRollFor(fight, monstersOnly: true);
@@ -147,7 +147,7 @@ internal sealed class FightCardView
             _coordinator.Fight.RollMonsters();
         }
 
-        if ((setup || anyone)
+        if ((setup || FightText.AnyPlayerToRollFor(fight))
             && row.Button("Roll everyone left", unavailable: anyone ? null : "Everyone has a number")
             && (setup || _dmRollGuard.Allows(_now)))
         {

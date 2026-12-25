@@ -75,7 +75,8 @@ happened. The plugin listing already advertises initiative, and nothing implemen
 - **Roll monsters** rolls for every unrolled DM-owned combatant. **Roll everyone left** also covers
   players. A player's own character uses the last bonus the host accepted from them this session, or +0.
   A monster always uses the bonus the DM typed, even when handed to a player. **(call)**
-- Both buttons also show during the fight, each while someone it covers has no number.
+- During the fight, **Roll monsters** shows while a DM-owned combatant has no number, and **Roll everyone
+  left** while a player's has none.
 - The DM can set any number. It then shows "set by DM"; a rolled number does not, even if the DM sets it to
   what it already is.
 - Players' initiative rolls appear in Chat as ordinary public roll cards labelled "Initiative", and in

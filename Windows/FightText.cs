@@ -103,6 +103,10 @@ internal static class FightText
     public static bool AnyoneToRollFor(IReadOnlyFight fight, bool monstersOnly) =>
         fight.Combatants.Any(c => c.Number is null && (!monstersOnly || c.OwnerSeat is null));
 
+    /// <summary>Whether a player's combatant is without a number.</summary>
+    public static bool AnyPlayerToRollFor(IReadOnlyFight fight) =>
+        fight.Combatants.Any(c => c.Number is null && c.OwnerSeat is not null);
+
     /// <summary>What the DM's row says after the name. A player running a monster comes last, where there is room to cut.</summary>
     public static NamedLine DmNote(IReadOnlyFight fight, Combatant combatant, IReadOnlyList<TablePlayer> table)
     {
