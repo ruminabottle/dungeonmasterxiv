@@ -72,7 +72,7 @@ public sealed class Scene
     {
         ArgumentNullException.ThrowIfNull(gameName);
 
-        var parts = new StringInfo(gameName.Trim());
+        var parts = new StringInfo(gameName.Replace("#", string.Empty, StringComparison.Ordinal).Replace("%", string.Empty, StringComparison.Ordinal).Trim());
         var cut = parts.LengthInTextElements > DisplayName.MaxLength
             ? parts.SubstringByTextElements(0, DisplayName.MaxLength)
             : parts.String;

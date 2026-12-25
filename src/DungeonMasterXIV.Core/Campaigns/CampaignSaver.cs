@@ -77,6 +77,7 @@ public sealed class CampaignSaver
                 _log.Warning(
                     $"The NPCs saved in campaign {campaign.CampaignId} could not be read, so the campaign opens "
                     + "without them. They stay in the campaign's file until a new one is placed.");
+                _scene.SavedOneIsUnreadable();
             }
         }
 

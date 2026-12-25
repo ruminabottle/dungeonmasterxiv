@@ -49,6 +49,7 @@ public sealed class AScenePlacedComesBackNextSessionTests
         var saved = SceneFile.Save(scene).GetRawText();
         Assert.False(Loads(saved.Replace("\"Size\":2", "\"Size\":1000", StringComparison.Ordinal)));
         Assert.False(Loads(saved.Replace("\"Version\":1", "\"Version\":2", StringComparison.Ordinal)));
+        Assert.False(Loads(saved.Replace("\"Size\":2", "\"Size\":2,\"Pose\":1", StringComparison.Ordinal)));
         Assert.True(Loads(saved));
 
         static bool Loads(string json) => SceneFile.TryLoad(JsonDocument.Parse(json).RootElement, out _);

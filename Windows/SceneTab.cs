@@ -129,6 +129,15 @@ internal sealed class SceneTab
             FittedText.Draw(unavailable, ImGui.GetContentRegionAvail().X, Palette.Text);
         }
 
+        if (_scene.ReplacesUnreadable)
+        {
+            Banner.Draw(
+                _fonts,
+                BannerKind.Warning,
+                "This campaign's saved NPCs couldn't be read. A newer version of the plugin may have saved them. "
+                + "Placing one here replaces them.");
+        }
+
         FittedText.Draw("Only you can see these for now. Players can't yet.", ImGui.GetContentRegionAvail().X, Palette.TextMuted);
     }
 

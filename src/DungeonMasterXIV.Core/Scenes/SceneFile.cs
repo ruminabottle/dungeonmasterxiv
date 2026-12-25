@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DungeonMasterXIV.Scenes;
 
@@ -13,6 +14,9 @@ public static class SceneFile
     {
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
+
+        // Something a newer version added is refused with the rest, and so kept, rather than dropped at the next save.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
     public static JsonElement Save(Scene scene)
