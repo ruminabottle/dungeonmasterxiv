@@ -210,7 +210,10 @@ public sealed class HostScene
 
         foreach (var (id, (body, turn)) in _held.ToList())
         {
-            if (turn != ShownTurn || shown.GetValueOrDefault(body.Combatant!.Value) is not { Defeated: false })
+            // One back in play is shown as it is now, or not at all if its body has been removed.
+            if (turn != ShownTurn
+                || combatants.GetValueOrDefault(body.Combatant!.Value) is { Hidden: false, Defeated: false }
+                || shown.GetValueOrDefault(body.Combatant.Value) is not { Defeated: false })
             {
                 _held.Remove(id);
             }

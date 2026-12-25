@@ -46,6 +46,9 @@ internal sealed class SceneTab
 
     private string? _nameRefusal;
 
+    /// <summary>Whether the open NPC's name came from the fight when last drawn, so the box may hold an old one.</summary>
+    private bool _nameFollowed;
+
     private bool _removing;
 
     /// <summary>Whether the add form stays open. It is always open while there are no NPCs.</summary>
@@ -329,7 +332,14 @@ internal sealed class SceneTab
             ImGui.PushStyleColor(ImGuiCol.Text, Palette.TextMuted);
             ImGui.TextWrapped("In initiative. Its name, and whether it's hidden or defeated, follow the turn order.");
             ImGui.PopStyleColor();
+            _nameFollowed = true;
             return;
+        }
+
+        if (_nameFollowed)
+        {
+            _nameFollowed = false;
+            _name = npc.Name;
         }
 
         FieldLabel.Draw(_fonts, "Name shown above it");
@@ -592,6 +602,7 @@ internal sealed class SceneTab
         _open = null;
         _name = string.Empty;
         _nameRefusal = null;
+        _nameFollowed = false;
         _removing = false;
     }
 

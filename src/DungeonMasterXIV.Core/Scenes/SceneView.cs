@@ -7,6 +7,9 @@ namespace DungeonMasterXIV.Scenes;
 /// <summary>All a player is told about the DM's NPCs. One that is hidden is not in it at all.</summary>
 public sealed record SceneView(IReadOnlyList<SceneNpc> Npcs)
 {
+    /// <summary>A full scene, and one body just removed that players are still shown.</summary>
+    public const int MaxNpcs = Scene.MaxNpcs + 1;
+
     /// <summary>What players are told when there is nothing to see.</summary>
     public static SceneView None { get; } = new([]);
 

@@ -54,6 +54,9 @@ bodies keep their ties for when it can, and act as ordinary NPCs meanwhile.
 ## Limits
 
 - 8 NPCs at once, though a fight holds 50. The rest have no body.
+- What players last saw of a body is not saved. Ending the session while a hidden enemy acts, and hosting again, can
+  show players a hide or defeat made in that turn early.
+- If a fight cannot be read, a hidden body keeps its number until the DM renames it.
 - No death animation. It needs its own test in the game.
 - Initiative's names allow less punctuation than the game's. Other marks become a hyphen for a tied monster. **(call)**
 

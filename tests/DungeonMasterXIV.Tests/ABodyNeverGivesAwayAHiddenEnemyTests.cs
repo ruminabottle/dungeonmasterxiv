@@ -43,6 +43,39 @@ public sealed class ABodyNeverGivesAwayAHiddenEnemyTests
     }
 
     [Fact]
+    public void ARemovedBodyIsNotShownOnceItsCombatantIsRevealed()
+    {
+        using var table = new Table();
+        var (first, _) = table.LurkerActsAfterBeak1();
+        table.Host.Fight.SetHidden(first, true);
+        table.Host.Scene.Remove(table.Body(first)!.Id);
+        table.Settle();
+        Assert.Equal(["Beak 1", "Beak 2"], table.Seen());
+
+        table.Host.Fight.SetHidden(first, false);
+        table.Settle();
+
+        Assert.Equal(["Beak 2"], table.Seen());
+    }
+
+    [Fact]
+    public void PlayersSeeAFullSceneAndTheBodyJustRemoved()
+    {
+        using var table = new Table();
+        var (first, _) = table.LurkerActsAfterBeak1();
+        while (table.Host.Scene.Add(Beak) is not null)
+        {
+        }
+
+        table.Host.Fight.SetDefeated(first, true);
+        table.Host.Scene.Remove(table.Body(first)!.Id);
+        Assert.NotNull(table.Host.Scene.Add(Beak));
+        table.Settle();
+
+        Assert.Equal(9, table.Seen().Length);
+    }
+
+    [Fact]
     public void ABodyReturnsToItsCombatantWhenTheDmGoesBack()
     {
         using var table = new Table();

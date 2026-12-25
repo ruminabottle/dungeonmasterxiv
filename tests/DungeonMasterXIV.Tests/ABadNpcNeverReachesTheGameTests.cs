@@ -43,7 +43,7 @@ public sealed class ABadNpcNeverReachesTheGameTests
         Assert.DoesNotContain('\u202E', Assert.Single(unnamed).Name);
 
         var crowd = Enumerable.Range(0, 50).Select(_ => Json(Beak with { Id = Guid.NewGuid() }));
-        Assert.Equal(Scene.MaxNpcs, Decoded(crowd.ToArray()).Length);
+        Assert.Equal(SceneView.MaxNpcs, Decoded(crowd.ToArray()).Length);
 
         string With(string part, string bad)
         {
