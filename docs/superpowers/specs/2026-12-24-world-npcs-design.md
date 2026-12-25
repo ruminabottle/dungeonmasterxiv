@@ -1,12 +1,12 @@
 # World NPCs: put a character from the game where the table can see it
 
-Date: 2026-12-24, checked against v0.2.0. **Status: draft, not approved. Nothing is scheduled.**
+Date: 2026-12-24, checked against v0.2.0. **Status: approved by the owner. Not built, not scheduled.**
 Initiative shipped in v0.2.0, so nothing blocks this now.
 
 The owner asked to place an NPC, using a model that already exists in the game, somewhere in the world.
 The owner also decided that it is **for setting scenes**, that it **stays out of duties**, and that
-**players see a name above the NPC**. Everything else here is a proposal, and items marked **(call)**
-are the ones most worth challenging.
+**players see a name above the NPC**. Items marked **(call)** were settled by the designer, and the owner
+approved the design with them in it.
 
 ## Why
 
@@ -182,7 +182,9 @@ or room.**
   seconds, as `FightSaver` does, and campaign writes have been crash-safe since v0.2.0. Players save
   nothing. No NPC or place is written to an export (product-overview D-20).
 
-## Spec changes, if approved
+## Spec changes
+
+Made in the same pull request as the code:
 
 - **product-overview D-1, Purpose, and "How state is shared"** say the only thing written into the game
   client is a local echo line, which since v0.2.0 can play a sound. Add characters that exist only on the
