@@ -6,6 +6,8 @@ using DungeonMasterXIV.Net;
 using DungeonMasterXIV.Relay;
 using DungeonMasterXIV.Scenes;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 // Hosts a session as the DM, with the NPCs from a saved campaign, so that one person can test the player side in the
 // game. It only ever reads the campaign, and talks only to a relay that it starts itself and only this machine can reach.
@@ -93,7 +95,9 @@ else
     }
 }
 
-while (true)
+// The relay's web host takes over Ctrl+C and stop requests, so this has to listen to it.
+var stopping = relay.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+while (!stopping.IsCancellationRequested)
 {
     dm.Tick();
     var host = dm.Session.Host;
@@ -130,6 +134,10 @@ while (true)
 
     Thread.Sleep(Client.Step);
 }
+
+dm.End();
+await relay.StopAsync();
+return 0;
 
 sealed class Quiet : ISessionTransportLog
 {
