@@ -45,6 +45,9 @@ public sealed unsafe class WorldNpcs : IDisposable
 
     private bool _namesOff;
 
+    /// <summary>The combatant whose turn it is, whose body is marked.</summary>
+    private Guid? _acting;
+
     private float _canMake = MaxBurst;
 
     private int _warnings;
@@ -66,9 +69,10 @@ public sealed unsafe class WorldNpcs : IDisposable
     public bool LeftOut(Guid id) => _actors.TryGetValue(id, out var actor) && actor.GaveUp;
 
     /// <summary>Makes the world match. Pass a null place to take every NPC away. Call it every tick, on the framework thread.</summary>
-    public void Show(IReadOnlyList<SceneNpc> wanted, Place? here, TimeSpan elapsed)
+    public void Show(IReadOnlyList<SceneNpc> wanted, Place? here, Guid? acting, TimeSpan elapsed)
     {
         ArgumentNullException.ThrowIfNull(wanted);
+        _acting = acting;
 
         if (Problem is not null || _disposed)
         {
@@ -415,11 +419,26 @@ public sealed unsafe class WorldNpcs : IDisposable
                 continue;
             }
 
-            at.X -= ImGui.CalcTextSize(npc.Name).X / 2f;
+            var text = ImGui.CalcTextSize(npc.Name);
+            at.X -= text.X / 2f;
             var colour = npc.Hidden ? Palette.PrivateText : Palette.GoldBright;
             list.AddText(at + Vector2.One, ImGui.GetColorU32(Palette.Surface with { W = alpha }), npc.Name);
             list.AddText(at, ImGui.GetColorU32(colour with { W = alpha }), npc.Name);
+            if (npc.Combatant is { } combatant && combatant == _acting)
+            {
+                DrawTurnMarker(list, at + new Vector2(text.X / 2f, -0.3f * text.Y), text.Y, alpha);
+            }
         }
+    }
+
+    /// <summary>A triangle over the name, pointing down at whoever's turn it is.</summary>
+    private static void DrawTurnMarker(ImDrawListPtr list, Vector2 tip, float size, float alpha)
+    {
+        var left = tip + new Vector2(-0.5f * size, -0.7f * size);
+        var right = tip + new Vector2(0.5f * size, -0.7f * size);
+        list.AddTriangleFilled(
+            left + Vector2.One, right + Vector2.One, tip + Vector2.One, ImGui.GetColorU32(Palette.Surface with { W = alpha }));
+        list.AddTriangleFilled(left, right, tip, ImGui.GetColorU32(Palette.GoldBright with { W = alpha }));
     }
 
     private void GiveUp(Actor actor, string why)

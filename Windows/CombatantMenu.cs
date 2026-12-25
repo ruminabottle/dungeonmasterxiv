@@ -12,7 +12,8 @@ using DungeonMasterXIV.Windows.Ui.Components;
 namespace DungeonMasterXIV.Windows;
 
 /// <summary>The DM's ⋯ menu for one combatant. It offers only what applies to them at this moment.</summary>
-internal sealed class CombatantMenu(HostFight host, UiFonts fonts, Action<Guid> remove)
+internal sealed class CombatantMenu(
+    HostFight host, HostScene scene, UiFonts fonts, Action<Guid> remove, Action<Guid> giveBody)
 {
     private const string PopupId = "##combatant";
 
@@ -64,6 +65,12 @@ internal sealed class CombatantMenu(HostFight host, UiFonts fonts, Action<Guid> 
         DrawTurn(fight, combatant);
         DrawState(fight, combatant);
         DrawOwner(combatant, table);
+        if (scene.CanHaveBody(combatant.Id) && ImGui.MenuItem("Give it a body…"))
+        {
+            giveBody(combatant.Id);
+            Choices++;
+        }
+
         ImGui.Separator();
         if (ImGui.MenuItem("Remove"))
         {

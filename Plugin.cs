@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
@@ -105,7 +106,16 @@ public sealed class Plugin : IDalamudPlugin
         _npcGrab = new NpcGrab(_sessionCoordinator.Scene, _place, gameGui, keys, _fonts);
         _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs, _npcGrab);
         var audience = new AudienceChoice();
-        _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
+        _initiativeTab = new InitiativeTab(
+            _sessionCoordinator,
+            _fonts,
+            _joinFlow,
+            () => _panel.Select(PanelTab.Session),
+            combatant =>
+            {
+                _sceneTab.GiveBodyTo(combatant);
+                _panel.Select(PanelTab.Scene);
+            });
         _panel.Attach(
             new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
             new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _campaignSaver, WhyNoNpcs, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
@@ -254,9 +264,12 @@ public sealed class Plugin : IDalamudPlugin
     private void ShowNpcs(IFramework framework)
     {
         var hosting = _sessionCoordinator.InAHostedSession;
-        var npcs = hosting ? _sessionCoordinator.Scene.Npcs
+        var npcs = hosting ? _sessionCoordinator.Scene.Npcs.Where(npc => !npc.Down).ToList()
             : _configurationStore.Configuration.Settings.ShowNpcs ? _sessionCoordinator.CurrentSceneView.Npcs
             : [];
+        var acting = hosting
+            ? _sessionCoordinator.Fight.Current is { Phase: FightPhase.Running } fight ? fight.ActingId : null
+            : _sessionCoordinator.CurrentFightView.ActingId;
         Place? here = null;
         try
         {
@@ -264,7 +277,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         finally
         {
-            _worldNpcs.Show(npcs, here, framework.UpdateDelta);
+            _worldNpcs.Show(npcs, here, acting, framework.UpdateDelta);
         }
     }
 

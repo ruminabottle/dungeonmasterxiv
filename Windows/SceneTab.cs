@@ -5,6 +5,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using DungeonMasterXIV.Data;
+using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Net;
 using DungeonMasterXIV.Scenes;
 using DungeonMasterXIV.Services;
@@ -17,6 +18,8 @@ namespace DungeonMasterXIV.Windows;
 internal sealed class SceneTab
 {
     private const float NudgeStep = 0.1f;
+
+    private const float RowGap = 2f;
 
     private readonly SessionCoordinator _coordinator;
 
@@ -54,6 +57,15 @@ internal sealed class SceneTab
 
     private string? _addRefusal;
 
+    private int _count = 1;
+
+    private bool _toFight;
+
+    private readonly BonusField _bonus = new();
+
+    /// <summary>The combatant that the next NPC placed is the body of, or null.</summary>
+    private Guid? _bodyFor;
+
     public SceneTab(
         SessionCoordinator coordinator,
         UiFonts fonts,
@@ -81,10 +93,23 @@ internal sealed class SceneTab
             _adding = false;
             _addHidden = false;
             _addRefusal = null;
+            _count = 1;
+            _toFight = false;
+            _bonus.Reset();
+            _bodyFor = null;
             _picker.Reset();
         }
 
         _wasHosting = hosting;
+    }
+
+    /// <summary>Opens the form to pick a body for a monster in the fight.</summary>
+    public void GiveBodyTo(Guid combatant)
+    {
+        Close();
+        _adding = true;
+        _addRefusal = null;
+        _bodyFor = combatant;
     }
 
     public void Draw()
@@ -231,7 +256,7 @@ internal sealed class SceneTab
             : npc.Place.Zone == here?.Zone ? $"another copy of {_place.ZoneName(npc.Place.Zone)}"
             : _place.ZoneName(npc.Place.Zone);
         var missing = _world.LeftOut(npc.Id) ? "couldn't be shown" : null;
-        return string.Join(" · ", new[] { npc.Hidden ? "hidden" : null, missing, where }.Where(part => !string.IsNullOrEmpty(part)));
+        return string.Join(" · ", new[] { npc.Down ? "defeated" : null, npc.Hidden ? "hidden" : null, missing, where }.Where(part => !string.IsNullOrEmpty(part)));
     }
 
     private void DrawEditor(SceneNpc npc, string? unavailable)
@@ -261,7 +286,7 @@ internal sealed class SceneTab
         DrawNudges(npc);
 
         var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
-        var cannotGrab = unavailable ?? (npc.Place != _place.Current ? "It's somewhere else. Use Move here first." : null);
+        var cannotGrab = unavailable ?? (npc.Down ? "It's defeated, so it isn't in the world." : null) ?? (npc.Place != _place.Current ? "It's somewhere else. Use Move here first." : null);
         if (row.Button("Grab", primary: true, unavailable: cannotGrab))
         {
             _grab.PickUp(npc);
@@ -278,9 +303,17 @@ internal sealed class SceneTab
             });
         }
 
-        if (row.Button(npc.Hidden ? "Reveal###hidden" : "Hide###hidden") && _guard.Allows(_now))
+        var cannotHide = !npc.Hidden && Combatant(npc.Combatant) is { OwnerSeat: not null } ? "A player has it. Take it back first." : null;
+        if (row.Button(npc.Hidden ? "Reveal###hidden" : "Hide###hidden", unavailable: cannotHide) && _guard.Allows(_now))
         {
-            _scene.Change(npc.Id, changed => changed with { Hidden = !npc.Hidden });
+            if (npc.Combatant is { } combatant)
+            {
+                _coordinator.Fight.SetHidden(combatant, !npc.Hidden);
+            }
+            else
+            {
+                _scene.Change(npc.Id, changed => changed with { Hidden = !npc.Hidden });
+            }
         }
 
         row.Place(WrappingRow.ButtonWidth("Remove"));
@@ -292,8 +325,19 @@ internal sealed class SceneTab
         ImGui.Dummy(new Vector2(0f, Metrics.Step));
     }
 
+    private Combatant? Combatant(Guid? id) =>
+        id is { } wanted ? _coordinator.Fight.Current?.Combatants.FirstOrDefault(combatant => combatant.Id == wanted) : null;
+
     private void DrawName(SceneNpc npc)
     {
+        if (npc.Combatant is not null)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, Palette.TextMuted);
+            ImGui.TextWrapped("In initiative. Its name, and whether it's hidden or defeated, follow the turn order.");
+            ImGui.PopStyleColor();
+            return;
+        }
+
         FieldLabel.Draw(_fonts, "Name shown above it");
         if (ImGui.InputTextWithHint("##name", "No name", ref _name, DisplayName.MaxUtf8Bytes))
         {
@@ -416,11 +460,33 @@ internal sealed class SceneTab
             return;
         }
 
-        _picker.Draw();
+        if (_bodyFor is { } waiting && !_scene.CanHaveBody(waiting))
+        {
+            _bodyFor = null;
+        }
 
+        var bodyFor = Combatant(_bodyFor);
+        if (bodyFor is not null)
+        {
+            FittedText.Draw(
+                new NamedLine("Pick a body for ", bodyFor.Name, string.Empty), ImGui.GetContentRegionAvail().X, Palette.GoldLabel);
+        }
+
+        _picker.Draw();
+        if (bodyFor is null)
+        {
+            DrawHowMany();
+        }
+
+        var count = bodyFor is null ? _count : 1;
+        var room = Scene.MaxNpcs - _scene.Npcs.Count;
         var problem = unavailable
             ?? (_scene.IsFull ? $"All {Scene.MaxNpcs} NPCs are placed. Remove one to add another."
                 : _picker.Picked is null ? "Pick a monster first"
+                : count > room ? $"Only {room} more will fit. {Scene.MaxNpcs} can be placed."
+                : bodyFor is null && _toFight
+                    ? _bonus.Value is null ? FightText.BonusRange
+                        : FightText.FullRefusal(count, _coordinator.Fight.Current?.Combatants.Count ?? _coordinator.Audience.Recipients.Count)
                 : null);
         var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
         if (row.Button("Place here", primary: true, unavailable: problem) && _guard.Allows(_now))
@@ -428,12 +494,20 @@ internal sealed class SceneTab
             Place(here);
         }
 
-        row.Place(ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("Hidden").X);
-        ImGui.Checkbox("Hidden", ref _addHidden);
+        if (bodyFor is null)
+        {
+            row.Place(CheckboxWidth("Hidden"));
+            ImGui.Checkbox("Hidden", ref _addHidden);
+        }
+        else if (row.Button("Cancel"))
+        {
+            _bodyFor = null;
+        }
 
         if (_scene.Npcs.Count > 0 && row.Button("Done adding"))
         {
             _adding = false;
+            _bodyFor = null;
         }
 
         if (_addRefusal is { } refusal)
@@ -446,8 +520,13 @@ internal sealed class SceneTab
     {
         // Placing the first one would otherwise close the form.
         _adding = true;
-        var added = here is not null && _place.Standing is { } standing && _picker.Picked is { } picked
-            ? _scene.Add(new SceneNpc(
+        _addRefusal = here is not null && _place.Standing is { } standing && _picker.Picked is { } picked && PlaceAll()
+            ? null
+            : "That couldn't be placed. Try another monster or another spot.";
+
+        bool PlaceAll()
+        {
+            var one = new SceneNpc(
                 Guid.Empty,
                 Scene.NameFrom(picked.Name),
                 picked.Look,
@@ -457,10 +536,62 @@ internal sealed class SceneTab
                 standing.Position.Z,
                 Scene.Turned(standing.Facing),
                 1f,
-                _addHidden))
-            : null;
-        _addRefusal = added is null ? "That couldn't be placed. Try another monster or another spot." : null;
+                _addHidden);
+            if (_bodyFor is { } combatant)
+            {
+                return _scene.AddBodyFor(combatant, one);
+            }
+
+            // A row across the way the DM faces, with the DM in the middle.
+            var across = new Vector3(MathF.Cos(standing.Facing), 0f, -MathF.Sin(standing.Facing)) * RowGap;
+            var all = Enumerable.Range(0, _count)
+                .Select(i => one.At(one.Position + (across * (i - ((_count - 1) / 2f)))))
+                .ToList();
+            return _toFight ? _scene.AddToFight(all, _bonus.Value ?? 0) : all.TrueForAll(npc => _scene.Add(npc) is not null);
+        }
     }
+
+    private void DrawHowMany()
+    {
+        var gap = 2f * Metrics.Step;
+        var next = ImGui.GetCursorScreenPos();
+        using (ImRaii.Group())
+        {
+            FieldLabel.Draw(_fonts, "How many");
+            ImGui.SetNextItemWidth(CountWidth);
+            if (ImGui.InputInt("##npc-count", ref _count))
+            {
+                _count = Math.Clamp(_count, 1, Scene.MaxNpcs);
+            }
+        }
+
+        // Placed by hand: SameLine would carry an input's text baseline over and push the next label down.
+        next.X += CountWidth + gap;
+        ImGui.SetCursorScreenPos(next);
+        using (ImRaii.Group())
+        {
+            FieldLabel.Draw(_fonts, "Initiative");
+            ImGui.Checkbox("Add to initiative", ref _toFight);
+        }
+
+        if (!_toFight)
+        {
+            return;
+        }
+
+        next.X += CheckboxWidth("Add to initiative") + gap;
+        ImGui.SetCursorScreenPos(next);
+        using (ImRaii.Group())
+        {
+            FieldLabel.Draw(_fonts, "Bonus");
+            _bonus.Draw("##npc-bonus");
+        }
+    }
+
+    private static float CountWidth => 24f * Metrics.Step;
+
+    private static float CheckboxWidth(string label) =>
+        ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(label).X;
 
     private void Close()
     {

@@ -51,7 +51,7 @@ Send the owner these steps with the real values filled in, and the printed list 
    and `TerritoryType` data, which xivapi serves by id.
 3. **Settings → Connection → Relay address**: the printed `RELAY ADDRESS`. Tell them the present one, from
    `RelayAddress` in `$XIV/pluginConfigs/DungeonMasterXIV.json`, so that they can put it back.
-4. Face the spot **before joining**. The demo starts as soon as they are let in, lasts a bit over a minute, and
+4. Face the spot **before joining**. The demo starts as soon as they are let in, lasts about two minutes, and
    runs once.
 5. **Session** tab → **Join**: the printed `SESSION CODE`, then **Request to join**.
 6. **Afterwards, put the old relay address back**, or they cannot join real sessions.
