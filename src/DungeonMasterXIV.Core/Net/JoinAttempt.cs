@@ -1,4 +1,5 @@
 using System;
+using System.Security.Cryptography;
 
 namespace DungeonMasterXIV.Net;
 
@@ -6,6 +7,14 @@ namespace DungeonMasterXIV.Net;
 public sealed class JoinAttempt
 {
     public static readonly TimeSpan ContactTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>The host's own window and a little longer, so its answer comes first when it is still there to give one.</summary>
+    public static readonly TimeSpan DecisionTimeout = AdmissionDeadline.Window + TimeSpan.FromSeconds(10);
+
+    /// <summary>How far short of the host's window a lapse must fall to mean the session ended.</summary>
+    private static readonly TimeSpan EarlyBy = TimeSpan.FromSeconds(10);
+
+    private TimeSpan _waitedForDecision;
 
     public JoinPhase Phase { get; private set; } = JoinPhase.Idle;
 
@@ -31,7 +40,40 @@ public sealed class JoinAttempt
         }
     }
 
-    public void ResumeConfirmed() => Resuming = false;
+    public const int ChallengeBytes = 16;
+
+    private byte[]? _challenge;
+    private bool _hostProvesResumes;
+
+    /// <summary>The bytes the host must send back. The same for every try until one is answered, as a late answer may be the only one.</summary>
+    public byte[] ChallengeTheHost() => _challenge ??= RandomNumberGenerator.GetBytes(ChallengeBytes);
+
+    public void HostWillProveResumes() => _hostProvesResumes = true;
+
+    /// <summary>True from the first resume sent until its answer proves that the host is at the other end.</summary>
+    public bool AwaitingProof => Resuming && _hostProvesResumes && _challenge is not null;
+
+    /// <summary>Ends the resume if the answer proves the host, or if the host is too old to prove itself.</summary>
+    public bool TryConfirmResume(byte[]? answered)
+    {
+        if (_hostProvesResumes && (_challenge is null || !CryptographicOperations.FixedTimeEquals(_challenge, answered)))
+        {
+            return false;
+        }
+
+        Resuming = false;
+        _challenge = null;
+        return true;
+    }
+
+    private void ForgetTheHost()
+    {
+        HostPublicKey = null;
+        ParticipantId = null;
+        Resuming = false;
+        _challenge = null;
+        _hostProvesResumes = false;
+    }
 
     public void SeatExpired()
     {
@@ -50,10 +92,7 @@ public sealed class JoinAttempt
         Code = code;
         Failure = SessionFailure.None;
         Deadline = null;
-        HostPublicKey = null;
-        Resuming = false;
-
-        ParticipantId = null;
+        ForgetTheHost();
     }
 
     public void Left()
@@ -62,22 +101,24 @@ public sealed class JoinAttempt
         Code = null;
         Failure = SessionFailure.None;
         Deadline = null;
-        HostPublicKey = null;
-        ParticipantId = null;
-        Resuming = false;
+        ForgetTheHost();
     }
 
     public void HostKeyOffered(byte[] hostPublicKey)
     {
         ArgumentNullException.ThrowIfNull(hostPublicKey);
 
-        if (Phase != JoinPhase.Contacting)
+        // The first key stands: the request is sealed to it, and a later one must not pass for the host that was asked.
+        if (Phase != JoinPhase.Contacting || HostPublicKey is not null)
         {
             return;
         }
 
         HostPublicKey = (byte[])hostPublicKey.Clone();
     }
+
+    /// <summary>True when this is the key of the host this client asked to join, so another host under the same code is not taken for it.</summary>
+    public bool JoinedWith(byte[] hostPublicKey) => HostPublicKey.AsSpan().SequenceEqual(hostPublicKey);
 
     public void AwaitDecision(AdmissionDeadline? deadline = null)
     {
@@ -88,10 +129,15 @@ public sealed class JoinAttempt
 
         Phase = JoinPhase.AwaitingDecision;
         Deadline = deadline;
+        _waitedForDecision = TimeSpan.Zero;
     }
+
+    /// <summary>True when the request lapsed before the DM's time was up, which happens only when they end the session.</summary>
+    public bool SessionEndedUnanswered { get; private set; }
 
     public void Lapsed()
     {
+        SessionEndedUnanswered = _waitedForDecision < AdmissionDeadline.Window - EarlyBy;
         Phase = JoinPhase.Lapsed;
         Failure = SessionFailure.None;
     }
@@ -141,6 +187,24 @@ public sealed class JoinAttempt
         }
 
         Fail(HostPublicKey is not null ? SessionFailure.HostDidNotTakeRequest : SessionFailure.RelayUnreachable);
+        return true;
+    }
+
+    /// <summary>Timed from the pending notice, not the deadline's clock time, so a wrong clock cannot end the wait early.</summary>
+    public bool ExpireIfDecisionOverdue(TimeSpan elapsedSinceAsked)
+    {
+        if (Phase != JoinPhase.AwaitingDecision)
+        {
+            return false;
+        }
+
+        _waitedForDecision = elapsedSinceAsked;
+        if (elapsedSinceAsked < DecisionTimeout)
+        {
+            return false;
+        }
+
+        Lapsed();
         return true;
     }
 }

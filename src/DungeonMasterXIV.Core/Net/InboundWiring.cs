@@ -9,9 +9,10 @@ namespace DungeonMasterXIV.Net;
 internal sealed class InboundWiring(
     AdmissionControl admissions,
     SessionResources resources,
-    Func<string?, RelinkClaim> resolveRelink,
+    Func<ParticipantClaim, RelinkClaim> resolveRelink,
     RosterBroadcast roster,
     HostStream stream,
+    HostFight fight,
     ISessionTransportLog log,
     Action onReclaimed,
     Action onReclaimRefused,
@@ -27,7 +28,7 @@ internal sealed class InboundWiring(
                 OnHello: admissions.OfferHostKey,
                 OnJoinRequest: (key, envelope) =>
                 {
-                    if (admissions.OpenJoinRequest(key, envelope) is not { } details)
+                    if (admissions.OpenJoinRequest(key, envelope) is not { } opened)
                     {
                         return;
                     }
@@ -35,14 +36,16 @@ internal sealed class InboundWiring(
                     var request = admissions.AdmitToTheQueue(
                         key,
                         now,
-                        DisplayName.OrNone(details.DisplayName),
-                        resolveRelink(details.ParticipantId),
-                        details.Audiences ?? false);
+                        DisplayName.OrNone(opened.Details.DisplayName),
+                        resolveRelink(opened.Claim),
+                        opened.Details.Audiences ?? false,
+                        opened.Details.Fights ?? false);
 
                     if (request is not null && admissions.LetsInAutomatically(request))
                     {
-                        admissions.Admit(request.PeerCode, asClaimed: true);
+                        var returned = admissions.Admit(request.PeerCode, asClaimed: true);
                         roster.Publish();
+                        fight.Joined(returned);
                         stream.Announce(StreamEventKind.Joined, request.PeerCode, string.Empty, now);
                     }
                 },
@@ -59,6 +62,7 @@ internal sealed class InboundWiring(
 
                     roster.Publish();
                     roster.PublishEntriesTo(resumed.Peer, missed);
+                    fight.Resumed(resumed.Peer);
                     if (admissions.DropLines.Returned(resumed.Peer))
                     {
                         stream.Announce(StreamEventKind.Reconnected, resumed.Peer, string.Empty, now);
@@ -75,12 +79,17 @@ internal sealed class InboundWiring(
 
                     Said(peer, content, now);
                     Rolled(peer, content, now);
+                    if (content.FightRequest is { } request)
+                    {
+                        fight.Receive(peer, request, now);
+                    }
 
                     if (content.Leaving is true)
                     {
                         stream.Announce(StreamEventKind.Left, peer, string.Empty, now);
 
                         admissions.Departed(peer);
+                        roster.Publish();
                     }
                 }),
             Transport: new TransportNotices(

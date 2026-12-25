@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace DungeonMasterXIV.Campaigns;
 
-/// <summary>A saved campaign: identifier, name, preferred session code, display-name alias and participants.</summary>
+/// <summary>A saved campaign: identifier, name, preferred session code, display-name alias, participants and fight.</summary>
 public sealed class Campaign
 {
     public Guid CampaignId { get; set; }
@@ -24,6 +24,10 @@ public sealed class Campaign
 
     /// <summary>When a session was last started with this campaign; null when it was last hosted by an older build.</summary>
     public DateTimeOffset? LastHostedUtc { get; set; }
+
+    /// <summary>The fight as last saved, kept as raw JSON so that one this build cannot read is not lost.</summary>
+    [JsonConverter(typeof(RawJsonConverter))]
+    public JsonElement? Fight { get; set; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? UnknownProperties { get; set; }

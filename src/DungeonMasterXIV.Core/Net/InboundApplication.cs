@@ -71,7 +71,7 @@ internal static class InboundApplication
         AdmissionOutcome outcome,
         JoinAttempt attempt,
         SessionKeyExchange? keys,
-        Guid? participantId) =>
+        JoinDetails? welcome) =>
         outcome.Match(
             onAccepted: hostPublicKey =>
             {
@@ -81,24 +81,39 @@ internal static class InboundApplication
                     return null;
                 }
 
+                if (!attempt.JoinedWith(hostPublicKey))
+                {
+                    if (attempt.Phase == JoinPhase.AwaitingDecision || attempt.Resuming)
+                    {
+                        attempt.Fail(SessionFailure.DifferentHost);
+                    }
+
+                    return null;
+                }
+
+                // Derived first, so a failure cannot leave the attempt admitted without a key.
+                var sessionKey = keys is not null && attempt.Code is { } code
+                    ? keys.DeriveSharedKey(hostPublicKey, code)
+                    : null;
+
                 if (attempt.Phase == JoinPhase.Admitted && attempt.Resuming)
                 {
-                    attempt.ResumeConfirmed();
-                    return keys is not null && attempt.Code is { } resumedCode
-                        ? keys.DeriveSharedKey(hostPublicKey, resumedCode)
-                        : null;
+                    return attempt.TryConfirmResume(welcome?.Challenge) ? sessionKey : null;
                 }
 
                 attempt.Admitted();
 
-                if (participantId is { } told)
+                if (welcome?.ProvesResumes == true)
+                {
+                    attempt.HostWillProveResumes();
+                }
+
+                if (Guid.TryParseExact(welcome?.ParticipantId, "D", out var told))
                 {
                     attempt.ToldItIsParticipant(told);
                 }
 
-                return keys is not null && attempt.Code is { } code
-                    ? keys.DeriveSharedKey(hostPublicKey, code)
-                    : null;
+                return sessionKey;
             },
             onDenied: () =>
             {

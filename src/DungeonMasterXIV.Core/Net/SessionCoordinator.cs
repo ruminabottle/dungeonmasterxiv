@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Collections.Generic;
 using System.Linq;
 using DungeonMasterXIV.Chat;
+using DungeonMasterXIV.Encounters;
 
 namespace DungeonMasterXIV.Net;
 
@@ -36,7 +37,7 @@ public sealed class SessionCoordinator
         Membership = _parts.Membership;
     }
 
-    private readonly Func<string?, RelinkClaim> _resolveRelink;
+    private readonly Func<ParticipantClaim, RelinkClaim> _resolveRelink;
     private readonly ISessionTransportLog _log;
     private readonly AdmissionControl _admissions;
     private readonly SessionWiring _parts;
@@ -53,6 +54,8 @@ public sealed class SessionCoordinator
     private static readonly TimeSpan ResumeRetryInterval = TimeSpan.FromSeconds(5);
     private TimeSpan _sinceResumeSent;
     private bool _hostAnnouncedAudiences;
+    private FightView _fightView = FightView.None;
+    private bool? _hostSendsFights;
 
     public IReadOnlyList<RosterEntry> Roster => _received.Entries;
 
@@ -146,6 +149,21 @@ public sealed class SessionCoordinator
         && _parts.HostIdentity.OwnPeerCode() is { } own
         && _parts.Stream.Reveal(sequence, own, now);
 
+    /// <summary>The DM's fight and everything they can do to it; empty unless hosting.</summary>
+    public HostFight Fight => _parts.Fight;
+
+    /// <summary>The fight as the host last showed it to this player, or none when hosting or in no session.</summary>
+    public FightView CurrentFightView => InAJoinedSessionAsPlayer ? _fightView : FightView.None;
+
+    /// <summary>Asks the host to act for this player, waiting out a dropped connection; false when it cannot be sent.</summary>
+    public bool RequestFight(FightRequest request) => CanRequestFight && Membership.RequestFight(request);
+
+    /// <summary>Whether there is a DM to ask: not once they have ended the session, though it takes a minute to close.</summary>
+    public bool CanRequestFight => InAJoinedSessionAsPlayer && Membership.Closing is null;
+
+    /// <summary>True once the host has sent this player something without the fight view that a newer plugin sends first.</summary>
+    public bool HostLacksFights => InAJoinedSessionAsPlayer && _hostSendsFights == false;
+
     private const string HostNeedsUpdating = "Your DM's plugin needs updating for private messages.";
 
     private string AudienceRefusal(MessageAudience? audience) =>
@@ -178,19 +196,29 @@ public sealed class SessionCoordinator
     /// <summary>How many sessions this client has started hosting or asked to join; changes once per start.</summary>
     public int SessionStarts { get; private set; }
 
-    public void StartHosting()
+    /// <summary>Starts a session under the campaign's usual code, or a random one when it has none.</summary>
+    public void StartHosting(SessionCode? usualCode = null)
     {
         SessionStarts++;
         _hostAnnouncedAudiences = false;
+        _fightView = FightView.None;
+        _hostSendsFights = null;
         _stream.Clear();
+        _received.Clear();
         Membership.Undelivered = 0;
         Membership.ForgetClosing();
-        _hosting.Start();
+        Fight.Clear();
+        _hosting.Start(usualCode);
     }
 
     public void StopHosting(DateTimeOffset endedAt)
     {
+        // First, so that the fight is saved whatever happens to the connection.
+        Fight.Clear();
         _roster.PublishClosing(SessionClosing.DecidedByHost(endedAt));
+
+        // After the farewell: the relay may stall on a joiner it closes, and members must hear it before that.
+        _admissions.LapsePending();
         _hosting.Stop();
     }
 
@@ -198,14 +226,18 @@ public sealed class SessionCoordinator
 
     public void RequestJoin(SessionCode code, DisplayName name) => RequestJoin(code, name, null);
 
-    public void RequestJoin(SessionCode code, DisplayName name, Guid? claimedParticipantId)
+    public void RequestJoin(SessionCode code, DisplayName name, IReadOnlyList<Guid>? claimedParticipantIds)
     {
         SessionStarts++;
         _hostAnnouncedAudiences = false;
+        _fightView = FightView.None;
+        _hostSendsFights = null;
         _stream.Clear();
+        _received.Clear();
         Membership.Undelivered = 0;
         Membership.ForgetClosing();
-        _joiner.Request(code, name, claimedParticipantId);
+        _resources.Release();
+        _joiner.Request(code, name, claimedParticipantIds ?? []);
     }
 
     public void ReceiveJoinRequest(PendingAdmission request) => _admissions.Receive(request);
@@ -216,14 +248,17 @@ public sealed class SessionCoordinator
         DateTimeOffset now,
         RelinkClaim relink = default,
         DisplayName displayName = default,
-        bool supportsAudiences = false) =>
-        _admissions.Receive(peerCode, joinerPublicKey, now, relink, displayName, supportsAudiences);
+        bool supportsAudiences = false,
+        bool supportsFights = false) =>
+        _admissions.Receive(
+            peerCode, joinerPublicKey, now, relink, displayName, supportsAudiences, supportsFights);
 
     public AdmittedPeer Admit(PeerCode peerCode, SessionRole role = SessionRole.Player, bool asClaimed = false)
     {
         var peer = _admissions.Admit(peerCode, role, asClaimed);
 
         _roster.Publish();
+        Fight.Joined(peer);
         _parts.Stream.Announce(StreamEventKind.Joined, peerCode, string.Empty, DateTimeOffset.UtcNow);
         return peer;
     }
@@ -236,9 +271,19 @@ public sealed class SessionCoordinator
 
     public void Tick(TimeSpan sinceLastTick, DateTimeOffset now)
     {
-        var wasAdmitted = Join.Phase == JoinPhase.Admitted;
+        var before = Join.Phase;
         TickSession(sinceLastTick, now);
-        MembershipJustEnded = wasAdmitted && Join.Phase != JoinPhase.Admitted;
+        if (!InAHostedSession)
+        {
+            Fight.Clear();
+        }
+
+        MembershipJustEnded = before == JoinPhase.Admitted && Join.Phase != JoinPhase.Admitted;
+        if (Join.Phase != before && !_parts.Liveness.JoinRequiresRelayConnection)
+        {
+            SynchroniseTransport();
+        }
+
         Speakers.Learn(CurrentRoster);
     }
 
@@ -249,7 +294,7 @@ public sealed class SessionCoordinator
             Join,
             Membership.Keys,
             Host,
-            new InboundWiring(_admissions, _resources, _resolveRelink, _roster, _parts.Stream, _log, Reclaimed, ReclaimRefused, HostWentAway, HostCameBack)
+            new InboundWiring(_admissions, _resources, _resolveRelink, _roster, _parts.Stream, Fight, _log, Reclaimed, ReclaimRefused, HostWentAway, HostCameBack)
                 .For(now, Membership.SessionKey, content => HeardFromTheHost(content)),
             _log)
             ?? Membership.SessionKey;
@@ -315,7 +360,6 @@ public sealed class SessionCoordinator
     {
         if (Join.Phase != JoinPhase.Admitted
             || !Join.Resuming
-            || !_interruption.Grace.IsRunning
             || !_link.IsReadyToSend)
         {
             _sinceResumeSent = TimeSpan.Zero;
@@ -335,6 +379,7 @@ public sealed class SessionCoordinator
         _interruption.HostReconnected();
         _admissions.ForgetPending();
         _roster.Publish();
+        Fight.LinkRestored();
     }
 
     private void ReclaimRefused()
@@ -349,7 +394,7 @@ public sealed class SessionCoordinator
     {
         if (InAJoinedSessionAsPlayer)
         {
-            _interruption.Grace.HostLost();
+            _interruption.HostWentAway();
         }
     }
 
@@ -360,11 +405,19 @@ public sealed class SessionCoordinator
             return;
         }
 
-        _interruption.Grace.HostReturned();
+        // Until the host proves itself, whoever holds the code could come and go forever and so stop both clocks.
+        if (!Join.AwaitingProof)
+        {
+            _interruption.HostCameBack();
+        }
+
         _handshake.ResendResume();
     }
 
     public GraceWindow Grace => _interruption.Grace;
+
+    /// <summary>Rises each time the path to the host breaks. What this player sent just before may be lost.</summary>
+    public int Breaks => _interruption.Breaks;
 
     public string? ReconnectingLine =>
         ReconnectNotice.For(InAHostedSession, _interruption.Grace, _interruption.Seat);
@@ -377,8 +430,6 @@ public sealed class SessionCoordinator
 
     public void HostReconnected() => _interruption.HostReconnected();
 
-    public void HostReconnectedWithNewCode() => _interruption.HostReconnectedWithNewCode();
-
     public void Detach() => _link.Detach();
 
     private void HeardFromTheHost(SessionContent content)
@@ -390,6 +441,16 @@ public sealed class SessionCoordinator
 
         _received.Replace(content.Roster);
         _stream.Add(content.Entries);
+        _fightView = content.Fight ?? _fightView;
+        if (content.Fight is not null)
+        {
+            _hostSendsFights = true;
+        }
+        else if (content.Entries is not null)
+        {
+            _hostSendsFights ??= false;
+        }
+
         Membership.HeardFromTheHost(content.ClosingAtUtcTicks);
         if (!InAHostedSession)
         {

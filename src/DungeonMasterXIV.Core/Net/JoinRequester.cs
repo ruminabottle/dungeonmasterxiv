@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DungeonMasterXIV.Net;
 
@@ -35,9 +36,9 @@ internal sealed class JoinRequester
 
     public byte[]? SessionKey { get; internal set; }
 
-    public void Request(SessionCode code, DisplayName name, Guid? claimedParticipantId)
+    public void Request(SessionCode code, DisplayName name, IReadOnlyList<Guid> claimedParticipantIds)
     {
-        _handshake.JoiningAs(name, claimedParticipantId);
+        _handshake.JoiningAs(name, claimedParticipantIds);
 
         ReleaseTheSeatAndKeys();
 

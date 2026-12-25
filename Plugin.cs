@@ -6,6 +6,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using DungeonMasterXIV.Campaigns;
 using DungeonMasterXIV.Data;
+using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Net;
 using DungeonMasterXIV.Services;
 using DungeonMasterXIV.Transport;
@@ -30,22 +31,28 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WebSocketSessionTransport _relayTransport;
     private readonly SessionCoordinator _sessionCoordinator;
     private readonly HostingCampaign _hostingCampaign;
+    private readonly FightSaver _fightSaver;
     private readonly JoinFlowView _joinFlow;
+    private readonly InitiativeTab _initiativeTab;
     private readonly CommandDispatcher _commandDispatcher;
+    private readonly TurnAlerts _turnAlerts = new();
+    private readonly GameChatAlerts _gameChatAlerts;
+    private Guid? _rememberedAs;
 
     public Plugin(
         IDalamudPluginInterface pluginInterface,
         ICommandManager commandManager,
         IPluginLog log,
         IFramework framework,
-        IObjectTable objects)
+        IObjectTable objects,
+        IChatGui chat)
     {
         _log = log;
+        _gameChatAlerts = new GameChatAlerts(chat, log);
 
         _configurationStore = new ConfigurationStore(pluginInterface, log);
-        _campaignStore = new CampaignStore(
-            new CampaignFileArchive(pluginInterface.ConfigDirectory),
-            new CampaignStoreLog(log));
+        var campaignLog = new CampaignStoreLog(log);
+        _campaignStore = new CampaignStore(new CampaignFileArchive(pluginInterface.ConfigDirectory), campaignLog);
         _windowSystem = new WindowSystem("DungeonMasterXIV");
         _fonts = new UiFonts(
             pluginInterface.UiBuilder,
@@ -69,6 +76,7 @@ public sealed class Plugin : IDalamudPlugin
                     : null,
                 ResolveRelink: claimed => CampaignRelink.Resolve(_hostingCampaign.Current, claimed),
                 LetReturningPlayersIn: () => _hostingCampaign.LetsReturningPlayersIn));
+        _fightSaver = new FightSaver(_campaignStore, _sessionCoordinator.Fight, campaignLog);
         _panel = new PanelWindow(_configurationStore, _sessionCoordinator, _hostingCampaign, _fonts, log);
         _joinFlow = new JoinFlowView(
             _sessionCoordinator,
@@ -77,9 +85,11 @@ public sealed class Plugin : IDalamudPlugin
             () => _configurationStore.Configuration.Settings.Relink,
             SessionEndChoiceFor(pluginInterface.ConfigDirectory));
         var audience = new AudienceChoice();
+        _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
         _panel.Attach(
             new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
-            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
+            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _fightSaver, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
+            _initiativeTab,
             SettingsTabFor(characterName, pluginInterface.ConfigDirectory));
         _commandDispatcher = new CommandDispatcher(_panel.Toggle, OpenSettingsTab);
 
@@ -137,6 +147,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Register(IDalamudPluginInterface pluginInterface, ICommandManager commandManager, IFramework framework)
     {
+        _unwind.Push("session warm-up", SessionWarmUp.Start(new SessionTransportLog(_log)).Stop);
+
         _unwind.Push("fonts", _fonts.Dispose);
 
         _windowSystem.AddWindow(_panel);
@@ -147,6 +159,7 @@ public sealed class Plugin : IDalamudPlugin
             _sessionCoordinator.EndSessionForTeardown(DateTimeOffset.UtcNow);
             _relayTransport.Dispose();
         });
+        _unwind.Push("unsaved fight", _fightSaver.SaveNow);
 
         commandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
@@ -185,8 +198,26 @@ public sealed class Plugin : IDalamudPlugin
             _joinFlow.OpenOfferAfterTheSessionEnded();
         }
 
+        GiveAlertsDue();
+        _fightSaver.Tick(framework.UpdateDelta);
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
+        _initiativeTab.Follow();
+        if (_sessionCoordinator.Host is { Phase: HostingPhase.Hosting, Code: { } acceptedCode })
+        {
+            _hostingCampaign.CodeAccepted(acceptedCode);
+        }
+
         RememberWhoWeAre();
+    }
+
+    // Heard even when switched off, so that switching it on does not bring up what has passed.
+    private void GiveAlertsDue()
+    {
+        if (_turnAlerts.Hear(_sessionCoordinator.CurrentFightView) is { } alert
+            && _configurationStore.Configuration.Settings.GameChatAlerts)
+        {
+            _gameChatAlerts.Give(alert);
+        }
     }
 
     private void RememberWhoWeAre()
@@ -197,9 +228,17 @@ public sealed class Plugin : IDalamudPlugin
             || join.ParticipantId is not { } participantId
             || join.Code is not { } code)
         {
+            _rememberedAs = null;
             return;
         }
 
+        // Once per admission, so each one counts as one use.
+        if (_rememberedAs == participantId)
+        {
+            return;
+        }
+
+        _rememberedAs = participantId;
         if (_configurationStore.Configuration.Settings.Relink.Remember(code, participantId))
         {
             _configurationStore.Save();

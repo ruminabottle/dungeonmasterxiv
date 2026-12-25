@@ -2,7 +2,7 @@ using System;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Times how long hosting or joining has stayed in one phase and fails it when that runs too long.</summary>
+/// <summary>Times how long hosting or joining has stayed in one phase and ends it when that runs too long.</summary>
 internal sealed class PhaseTimeouts
 {
     private TimeSpan _timeInPhase;
@@ -30,6 +30,7 @@ internal sealed class PhaseTimeouts
 
         var expired = host.ExpireIfRegistrationTimedOut(_timeInPhase, registrationWasSent);
         expired |= join.ExpireIfContactTimedOut(_timeInPhase);
+        expired |= join.ExpireIfDecisionOverdue(_timeInPhase);
 
         return expired;
     }

@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\DungeonMasterXIV.Tests\MemoryArchive.cs" Link="MemoryArchive.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\DungeonMasterXIV.Relay\DungeonMasterXIV.Relay.csproj" />
   </ItemGroup>
 

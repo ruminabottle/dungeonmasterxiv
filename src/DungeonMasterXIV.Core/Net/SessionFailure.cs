@@ -30,6 +30,8 @@ public enum SessionFailure
     SeatExpired = 12,
 
     HostGone = 13,
+
+    DifferentHost = 14,
 }
 
 /// <summary>Gives the player-facing explanation for each session failure.</summary>
@@ -87,6 +89,9 @@ public static class SessionFailureMessage
         SessionFailure.HostGone =>
             "The DM did not come back in time, so the session ended. The DM can resume the campaign, "
             + "and you can join again when they do.",
+        SessionFailure.DifferentHost =>
+            "A different session answered on this code, so you are not in it. Check the code with your DM, "
+            + "then ask to join again.",
         _ => string.Empty,
     };
 }

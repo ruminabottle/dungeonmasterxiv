@@ -65,15 +65,17 @@ internal sealed class SessionEndingView
         }
     }
 
+    /// <summary>The closing countdown in words, or null while the session goes on.</summary>
+    public string? ClosingLine => _coordinator.Membership.Closing is { } closing
+        ? $"The DM has ended this session. It closes in {closing.RemainingAt(DateTimeOffset.UtcNow):mm\\:ss}"
+        : null;
+
     /// <summary>The closing countdown, shown wherever a person mid-conversation needs to see it.</summary>
     public void DrawClosingNotice()
     {
-        if (_coordinator.Membership.Closing is { } closing)
+        if (ClosingLine is { } line)
         {
-            Banner.Draw(
-                _fonts,
-                BannerKind.Warning,
-                $"The DM has ended this session. It closes in {closing.RemainingAt(DateTimeOffset.UtcNow):mm\\:ss}");
+            Banner.Draw(_fonts, BannerKind.Warning, line);
         }
     }
 

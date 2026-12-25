@@ -48,8 +48,10 @@ public sealed class AdmissionControl
         DateTimeOffset now,
         DisplayName displayName = default,
         RelinkClaim relink = default,
-        bool supportsAudiences = false) =>
-        Receive(PeerCodeFor(joinerPublicKey), joinerPublicKey, now, relink, displayName, supportsAudiences);
+        bool supportsAudiences = false,
+        bool supportsFights = false) =>
+        Receive(
+            PeerCodeFor(joinerPublicKey), joinerPublicKey, now, relink, displayName, supportsAudiences, supportsFights);
 
     public PeerCode PeerCodeFor(byte[] joinerPublicKey)
     {
@@ -73,7 +75,8 @@ public sealed class AdmissionControl
         DateTimeOffset now,
         RelinkClaim relink = default,
         DisplayName displayName = default,
-        bool supportsAudiences = false)
+        bool supportsAudiences = false,
+        bool supportsFights = false)
     {
         if (_hostKeys() is not { } hostKeys)
         {
@@ -86,7 +89,8 @@ public sealed class AdmissionControl
         }
 
         var deadline = AdmissionDeadline.DecidedByHost(now);
-        var request = new PendingAdmission(peerCode, deadline, relink, joinerPublicKey, displayName, supportsAudiences);
+        var request = new PendingAdmission(
+            peerCode, deadline, relink, joinerPublicKey, displayName, supportsAudiences, supportsFights);
 
         Desk.Receive(request);
 
@@ -149,7 +153,11 @@ public sealed class AdmissionControl
             return null;
         }
 
+        // Only a challenge of the expected size, so the answer cannot be made too big to send.
         var details = JoinDetailsCodec.TryOpen(key, envelope);
+        var answer = details?.Challenge is { Length: JoinAttempt.ChallengeBytes } challenge
+            ? JoinDetailsCodec.Seal(key, new JoinDetails { Challenge = challenge }, code, WireMessageType.JoinAccepted)
+            : null;
         CryptographicOperations.ZeroMemory(key);
 
         if (details is null)
@@ -158,12 +166,13 @@ public sealed class AdmissionControl
         }
 
         Audience.NoteAudiences(peer, details.Audiences ?? false);
+        Audience.NoteFights(peer, details.Fights ?? false);
         Drops.Forget(peer);
-        _announcer.Accepted(code, memberPublicKey, hostKeys.PublicKey);
+        _announcer.Accepted(code, memberPublicKey, hostKeys.PublicKey, answer);
         return (peer, details.LastSequence ?? 0);
     }
 
-    public JoinDetails? OpenJoinRequest(byte[] joinerPublicKey, WireEnvelope envelope)
+    public (JoinDetails Details, ParticipantClaim Claim)? OpenJoinRequest(byte[] joinerPublicKey, WireEnvelope envelope)
     {
         if (_hostCode() is not { } code || _hostKeys() is not { } hostKeys)
         {
@@ -189,9 +198,10 @@ public sealed class AdmissionControl
                 "A join request arrived that could not be opened with the key agreed for it, so it was "
                 + "discarded. A joiner on a different build and something altering the request on the "
                 + "way look the same from here.");
+            return null;
         }
 
-        return details;
+        return (details, new ParticipantClaim(details, code, joinerPublicKey, hostKeys.PublicKey));
     }
 
     public bool LetsInAutomatically(PendingAdmission request) =>
@@ -220,6 +230,7 @@ public sealed class AdmissionControl
 
         var peer = Audience.Admit(peerCode, role, request?.JoinerPublicKey, displayName, participantId);
         Audience.NoteAudiences(peerCode, request?.SupportsAudiences ?? false);
+        Audience.NoteFights(peerCode, request?.SupportsFights ?? false);
 
         ForgetDrop(peerCode);
         AnnounceAccepted(request?.JoinerPublicKey, participantId);
@@ -261,14 +272,13 @@ public sealed class AdmissionControl
             return;
         }
 
-        SealedPayload? welcome = null;
-        if (participantId is { } id)
-        {
-            var key = hostKeys.DeriveSharedKey(joinerPublicKey, code);
-            welcome = JoinDetailsCodec.Seal(
-                key, new JoinDetails { ParticipantId = id.ToString("D") }, code, WireMessageType.JoinAccepted);
-            CryptographicOperations.ZeroMemory(key);
-        }
+        var key = hostKeys.DeriveSharedKey(joinerPublicKey, code);
+        var welcome = JoinDetailsCodec.Seal(
+            key,
+            new JoinDetails { ParticipantId = participantId?.ToString("D"), ProvesResumes = true },
+            code,
+            WireMessageType.JoinAccepted);
+        CryptographicOperations.ZeroMemory(key);
 
         _announcer.Accepted(code, joinerPublicKey, hostKeys.PublicKey, welcome);
     }
@@ -302,6 +312,17 @@ public sealed class AdmissionControl
     {
         JustLapsed = Desk.ExpireLapsed(now);
         AnnounceLapsed();
+    }
+
+    /// <summary>Tells everyone still waiting that their request lapsed, because the session is ending unanswered.</summary>
+    public void LapsePending()
+    {
+        if (_hostCode() is { } code)
+        {
+            _announcer.Lapsed(code, Desk.Pending);
+        }
+
+        Desk.Clear();
     }
 
     public void ForgetPending() => Desk.Clear();

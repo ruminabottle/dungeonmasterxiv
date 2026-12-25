@@ -14,6 +14,9 @@ internal sealed class CampaignStorageView
     private const string CampaignLoss =
         "Deletes this campaign and its saved players. This can't be undone.";
 
+    private const string CampaignLossWithFight =
+        "Deletes this campaign, its saved players and its saved fight. This can't be undone.";
+
     private const string UnreadableFileLoss =
         "Deletes this file and any campaigns and players still in it. This can't be undone.";
 
@@ -99,14 +102,15 @@ internal sealed class CampaignStorageView
         ImGui.TextUnformatted(row.Label);
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Palette.TextMuted, row.Detail);
-        DrawDeletion(row.CampaignId);
+        DrawDeletion(row);
 
         ImGui.Separator();
         ImGui.PopID();
     }
 
-    private void DrawDeletion(Guid campaignId)
+    private void DrawDeletion(CampaignRow row)
     {
+        var campaignId = row.CampaignId;
         var awaiting = _prompt.IsAwaiting(campaignId);
 
         if (_deletion.IsInUse(campaignId))
@@ -123,7 +127,7 @@ internal sealed class CampaignStorageView
 
         if (awaiting)
         {
-            DrawConfirmation(CampaignLoss);
+            DrawConfirmation(row.HasFight ? CampaignLossWithFight : CampaignLoss);
             return;
         }
 

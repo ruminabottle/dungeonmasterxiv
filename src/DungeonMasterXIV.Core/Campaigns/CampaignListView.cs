@@ -14,7 +14,8 @@ public static class CampaignListView
 
         foreach (var campaign in campaigns)
         {
-            rows.Add(new CampaignRow(campaign.CampaignId, CampaignName.For(campaign, campaigns), Detail(campaign)));
+            rows.Add(new CampaignRow(
+                campaign.CampaignId, CampaignName.For(campaign, campaigns), Detail(campaign), campaign.Fight is not null));
         }
 
         return rows;

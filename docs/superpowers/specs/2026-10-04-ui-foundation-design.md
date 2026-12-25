@@ -123,13 +123,13 @@ instead of designing their own:
 | `RollModeSwitch` | The audience row above the composer, for messages and rolls: icon buttons with tooltips, styled as `RailButton`s. Players: Public, DM only, Blind. The DM: Public, DM only, To ▾. Copy follows rolls R-2.15: never "secret", "hidden" or "secure" (`2026-10-06-private-messages-and-roll-modes-design.md` decision 2). | private messages and roll modes |
 | `RollButton` | A `[[/roll]]` button inside a message. Greyed, with "for Eli, Mara", when addressed to others (product-overview Session panel item 9). | clickable rolls |
 | `RemovedMarker` | An `EventLine` reading "Message removed by the DM" in the deleted message's place (product-overview Session panel item 8). | moderation |
-| `InitiativeRow` | `Speaker`, initiative value, and the current turn marked in `Gold` with a ▸. | initiative |
+| `InitiativeRow` | Initiative value, combatant name, and any marks ("you", "set by DM", "defeated", "deferring"). The current turn has a `Gold` edge and a ▸. Hidden rows, on the DM's screen only, use the `Private*` colours. Defeated names are struck through. Deferring rows sit at the bottom with a dashed edge (`2026-12-24-initiative-design.md`, "The Initiative tab"). | initiative |
 
 ### 4. Windows
 
 > **Superseded by `2026-10-05-docked-panel-design.md`:** the rail is now attached to one panel and
-> switches its tabs (Chat, Session, Settings). The content each window held below moves into those
-> tabs; the components and behaviour stand.
+> switches its tabs (Chat, Session, Settings, and Initiative since `2026-12-24-initiative-design.md`).
+> The content each window held below moves into those tabs; the components and behaviour stand.
 
 **The rail replaces the main window.**
 

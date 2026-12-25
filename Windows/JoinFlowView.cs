@@ -48,9 +48,14 @@ internal sealed class JoinFlowView
         if (_coordinator.Membership.Undelivered > 0)
         {
             Banner.Draw(
-                _fonts, BannerKind.Warning, $"{_coordinator.Membership.Undelivered} messages you sent were not delivered.");
+                _fonts,
+                BannerKind.Warning,
+                $"{_coordinator.Membership.Undelivered} messages, rolls or fight requests you sent were not delivered.");
         }
     }
+
+    /// <summary>What a person must know about the session itself: that it is reconnecting or closing. Null when all is well.</summary>
+    public string? SessionLine => _coordinator.ReconnectingLine ?? _ending.ClosingLine;
 
     /// <summary>The status line, countdowns and problems; drawn above the stream.</summary>
     public void DrawStatus()
@@ -59,7 +64,7 @@ internal sealed class JoinFlowView
 
         using (_fonts.Meta.Push())
         {
-            ImGui.TextColored(Palette.TextMuted, $"Joining: {DescribeJoin(join.Phase)}");
+            ImGui.TextColored(Palette.TextMuted, $"Joining: {DescribeJoin(join)}");
         }
 
         if (join.Phase == JoinPhase.AwaitingDecision)
@@ -79,7 +84,7 @@ internal sealed class JoinFlowView
             if (_coordinator.Join.Phase is JoinPhase.Denied or JoinPhase.Lapsed)
             {
                 using var meta = _fonts.Meta.Push();
-                ImGui.TextColored(Palette.TextMuted, $"Joining: {DescribeJoin(_coordinator.Join.Phase)}");
+                ImGui.TextColored(Palette.TextMuted, $"Joining: {DescribeJoin(_coordinator.Join)}");
             }
 
             _requestForm.Draw();
@@ -109,13 +114,14 @@ internal sealed class JoinFlowView
         }
     }
 
-    private static string DescribeJoin(JoinPhase phase) => phase switch
+    private static string DescribeJoin(JoinAttempt join) => join.Phase switch
     {
         JoinPhase.Idle => "not in a session",
         JoinPhase.Contacting => "contacting the relay",
         JoinPhase.AwaitingDecision => "waiting for the DM to decide",
         JoinPhase.Admitted => "in the session",
         JoinPhase.Denied => "not admitted",
+        JoinPhase.Lapsed when join.SessionEndedUnanswered => "the session ended before the DM answered",
         JoinPhase.Lapsed => "the DM did not answer in time - you can ask again",
         _ => "stopped after a problem",
     };

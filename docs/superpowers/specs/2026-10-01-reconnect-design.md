@@ -57,7 +57,7 @@ The goal: a blip is invisible, a longer drop recovers by itself within the grace
 - **Messages sent while away:**
   - During the first 10 seconds, anything sent waits on the sender's machine and goes out in order once the path is back.
   - After that, the message box is disabled. Anything already waiting still goes out.
-  - If the window runs out, waiting messages are dropped, and the end message says "N messages you sent were not delivered."
+  - If the window runs out, waiting messages, rolls and fight requests are dropped, and the end message says "N messages, rolls or fight requests you sent were not delivered."
 - **The session ends.** It ends as today, and the end message adds that the DM can resume the campaign. This is plain how-it-works text, not a warning.
 
 ### 4. Catch-up for a resuming player

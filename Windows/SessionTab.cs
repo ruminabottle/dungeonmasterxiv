@@ -15,15 +15,16 @@ namespace DungeonMasterXIV.Windows;
 /// <summary>The panel's Session tab: how to host or join, the code, who is at the table, and join requests.</summary>
 internal sealed class SessionTab
 {
-    private const string CodeChangedWarning =
-        "Your session code changed while you were disconnected, because it was taken by another "
-        + "session. Your players are still holding the old one - read them the new code below.";
+    private const string UsualCodeTakenNotice =
+        "Your usual code is in use, so this session has a new one. Your campaign is unaffected - share the new code.";
 
     private readonly SessionCoordinator _coordinator;
 
     private readonly UiFonts _fonts;
 
     private readonly HostingCampaign _hosting;
+
+    private readonly FightSaver _fightSaver;
 
     private readonly HostCampaignPicker _campaignPicker;
 
@@ -44,6 +45,7 @@ internal sealed class SessionTab
         SessionCoordinator coordinator,
         UiFonts fonts,
         HostingCampaign hosting,
+        FightSaver fightSaver,
         JoinFlowView joinFlow,
         AudienceChoice audience,
         Action showChat)
@@ -51,6 +53,7 @@ internal sealed class SessionTab
         _coordinator = coordinator;
         _fonts = fonts;
         _hosting = hosting;
+        _fightSaver = fightSaver;
         _joinFlow = joinFlow;
         _audience = audience;
         _showChat = showChat;
@@ -130,8 +133,9 @@ internal sealed class SessionTab
         _campaignPicker.Draw();
         if (ActionRow.Primary("Start session"))
         {
-            _hosting.StartFor();
-            _coordinator.StartHosting();
+            var campaign = _hosting.StartFor();
+            _coordinator.StartHosting(_hosting.UsualCode);
+            _fightSaver.HostingStarted(campaign);
         }
     }
 
@@ -151,13 +155,9 @@ internal sealed class SessionTab
             return;
         }
 
-        if (host.CodeChangedMidSession)
+        if (host.UsualCodeTaken && Banner.Draw(_fonts, BannerKind.Warning, UsualCodeTakenNotice, "I have told them"))
         {
-            Banner.Draw(_fonts, BannerKind.Warning, CodeChangedWarning);
-            if (ActionRow.Secondary("I have told them"))
-            {
-                host.AcknowledgeCodeChange();
-            }
+            host.AcknowledgeCodeChange();
         }
 
         if (host.Code is { } code)

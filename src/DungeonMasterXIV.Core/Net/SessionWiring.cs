@@ -48,6 +48,12 @@ internal sealed class SessionWiring
             Link, Joiner, () => Join.Code, () => !Link.IsReadyToSend || Interruption.Reconnecting);
         Hosting = new HostRunner(Host, Resources, Handshake, newKeys, SynchroniseTransport);
         Stream = new HostStream(Resources.Recording, Roster, Admissions.Audience);
+        Fight = new HostFight(
+            Admissions.Audience,
+            Stream,
+            new FightBroadcast(Roster, Admissions.Audience),
+            capabilities.DiceSource,
+            () => Liveness.InAHostedSession);
     }
 
     internal HostSession Host { get; } = new();
@@ -70,7 +76,7 @@ internal sealed class SessionWiring
 
     internal RelayLink Link { get; }
 
-    internal Func<string?, RelinkClaim> ResolveRelink { get; }
+    internal Func<ParticipantClaim, RelinkClaim> ResolveRelink { get; }
 
     internal AdmissionControl Admissions { get; }
 
@@ -81,6 +87,8 @@ internal sealed class SessionWiring
     internal RosterBroadcast Roster { get; }
 
     internal HostStream Stream { get; }
+
+    internal HostFight Fight { get; }
 
     internal SessionResources Resources { get; }
 

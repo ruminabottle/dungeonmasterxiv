@@ -4,13 +4,17 @@ using System.Text;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>A validated player name: trimmed, at most 32 visible characters, printable, and not a host title.</summary>
+/// <summary>A validated player name: trimmed, short in visible characters and in bytes, printable, and not a host title.</summary>
 public readonly struct DisplayName : IEquatable<DisplayName>
 {
     public const int MaxLength = 32;
 
     internal static int PerceivedLength(string value) => new StringInfo(value).LengthInTextElements;
 
+    /// <summary>Whether a name is short enough in bytes; one visible character can hold any number of marks.</summary>
+    internal static bool FitsInBytes(string value) => Encoding.UTF8.GetByteCount(value) < MaxUtf8Bytes;
+
+    /// <summary>The size of a buffer that holds any valid name in UTF-8 and the zero that ends it.</summary>
     public const int MaxUtf8Bytes = (MaxLength * 8) + 1;
 
     public const string Unstated = "a player who gave no name";
@@ -35,7 +39,7 @@ public readonly struct DisplayName : IEquatable<DisplayName>
         }
 
         var trimmed = candidate.Trim();
-        if (trimmed.Length == 0 || PerceivedLength(trimmed) > MaxLength)
+        if (trimmed.Length == 0 || !FitsInBytes(trimmed) || PerceivedLength(trimmed) > MaxLength)
         {
             return false;
         }
@@ -68,6 +72,9 @@ public readonly struct DisplayName : IEquatable<DisplayName>
 
     public static DisplayName OrNone(string? candidate) =>
         TryParse(candidate, out var name) ? name : None;
+
+    /// <summary>Whether a name is refused only because it reads as a title of the host's.</summary>
+    public static bool IsReserved(string? candidate) => candidate is not null && IsReservedToTheHost(candidate.Trim());
 
     private static readonly string[] ReservedToTheHost = ["DM", "GM", "Dungeon Master", "Game Master"];
 
