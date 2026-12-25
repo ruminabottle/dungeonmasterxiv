@@ -1,6 +1,7 @@
 # World NPCs: put a character from the game where the table can see it
 
-Date: 2026-12-24. **Status: draft, not approved. Nothing is scheduled.** Target: after initiative.
+Date: 2026-12-24, checked against v0.2.0. **Status: draft, not approved. Nothing is scheduled.**
+Initiative shipped in v0.2.0, so nothing blocks this now.
 
 The owner asked to place an NPC, using a model that already exists in the game, somewhere in the world.
 The owner also decided that it is **for setting scenes**, that it **stays out of duties**, and that
@@ -54,6 +55,8 @@ From reading other plugins' source on 2026-12-24. **None of it has been run by u
   testing channel.
 - **Monster names are not linked to monster models in the game's own data.** MasterEvent uses a
   community table (LuminaSupplemental) to search by name. Copying the DM's current target needs no table.
+- Since v0.2.0 the plugin already references `FFXIVClientStructs`, for the turn alert sound. That is one
+  simple call. Creating characters is the first use of it that needs unsafe code.
 - A Realm Repopulated reports a crash when `SetupBNpc(0)` was called for a character spawned on water.
 
 **Licences:** this project is MIT. RaidsRewritten and FFXIVClientStructs are MIT. MasterEvent and Brio
@@ -69,11 +72,18 @@ are GPL-3.0, and A Realm Repopulated is AGPL-3.0: learn from those, copy no code
 - **C. Depend on another plugin, such as Brio, to create the NPC.** Less code here, but every player
   would need a second plugin, and we would inherit its breakages.
 
-For syncing, use the initiative design's approach: **the host sends each player the complete list of
+For syncing, use the approach initiative shipped with: **the host sends each player the complete list of
 NPCs they may see**, after every change. The next update corrects a lost one, and reconnecting needs
 nothing special.
 
 ## What the DM can do
+
+### Where the controls are
+
+- **A Scene tab on the rail, below Initiative, shown only while hosting. (call)** It lists the NPCs, with
+  the controls for each. `PanelTab.Scene` is `4`; saved tab numbers do not change. If the saved tab is
+  Scene and the user is not hosting, the panel opens on Session.
+- It has to fit the panel's smallest size, 480 by 360, with one more button on the rail.
 
 ### Choosing
 
@@ -108,7 +118,8 @@ nothing special.
 - An NPC can be placed hidden, so a DM can set a scene up early. The DM sees it faintly; players do not
   have it at all. **(call)**
 - **Hidden means absent from what is sent** (product-overview D-13). Nothing is sent when a hidden NPC
-  is added, moved or removed, and ids are random so that gaps do not show.
+  is added, moved or removed, and ids are random so that gaps do not show. Initiative's accepted pause
+  is an exception for turns only. NPCs have no exception.
 
 ### Limits **(call)**
 
@@ -119,7 +130,8 @@ nothing special.
 
 - NPCs appear when the player is in the same place, and vanish when they leave it.
 - **A player can turn this off** with "Show the DM's NPCs in the world", on by default. **(call)**
-- If the feature is off or unavailable, the Session tab says so on that player's own screen.
+- If the feature is off or unavailable, the Session tab says so on that player's own screen. Players have
+  no Scene tab.
 
 ## Being in the same place
 
@@ -155,22 +167,26 @@ or room.**
   players' view. It has no Dalamud types.
 - **The plugin project holds one small service** that makes the world match a wanted list. All unsafe
   code lives there. It is used the same way on the DM's client and on players'.
-- **`SessionContent` gains one optional field,** the NPC view. `SessionContentCodec` rebuilds content
-  field by field, so the field must be added and vetted there. A view sent by a member is refused,
-  because only the host authors shared state (product-overview D-3).
+- **`SessionContent` gains one optional field,** the NPC view, next to `Fight`. `SessionContentCodec`
+  rebuilds content field by field, so the field must be added and vetted there, as `VettedFight` does. A
+  view sent by a member is refused and counted in `MemberContentReceipts`, because only the host authors
+  shared state (product-overview D-3).
 - **An empty list is a stated view.** A missing field means nothing changed.
-- The view goes out on each visible change, on admission, and on resume. Dragging a slider sends a few
-  updates a second at most, and always the final value.
-- The protocol version stays 2 and the relay does not change. Older plugins ignore the field. The DM
-  sees which players' plugins cannot show NPCs.
-- **Saving (call):** the scene is kept with the campaign on the DM's machine, so it survives a restart.
-  Players save nothing. No NPC or place is written to an export (product-overview D-20).
+- **Sending follows `FightBroadcast`:** remember the last view sent to each player and send only when it
+  differs. Send again on admission, on resume, and to everyone when the host's own connection comes back.
+  Dragging a slider sends a few updates a second at most, and always the final value.
+- **Older plugins:** a joiner says it supports NPCs, as it does for fights. The DM sees which players'
+  plugins need updating. The protocol version stays 2 and the relay does not change.
+- **Saving (call)** follows the fight. The scene is part of the `Campaign`, with its own version number,
+  kept as raw JSON so that a scene this build cannot read is not lost. Changes are gathered for about two
+  seconds, as `FightSaver` does, and campaign writes have been crash-safe since v0.2.0. Players save
+  nothing. No NPC or place is written to an export (product-overview D-20).
 
 ## Spec changes, if approved
 
-- **product-overview D-1 and Purpose** say the local echo line is the only thing written into the game
-  client. Add this second one: characters that exist only on the player's own client. The rule that
-  nothing is sent into the game stays as it is.
+- **product-overview D-1, Purpose, and "How state is shared"** say the only thing written into the game
+  client is a local echo line, which since v0.2.0 can play a sound. Add characters that exist only on the
+  player's own client. The rule that nothing is sent into the game stays as it is.
 - **product-overview D-4** says scenes and tokens are not taken from Foundry. State the exception: an
   NPC can stand in the world, with no grid, movement rules, vision or measurement.
 - **initiative.md** needs no change from this work.
@@ -180,7 +196,8 @@ or room.**
 ## Order of work
 
 1. **Throwaway test, local only.** Copy a targeted monster, place it, turn it, show its name, remove
-   it. Then change zones, unload the plugin, enter a cutscene and stand in water. Run it on Windows and on macOS.
+   it. Then change zones, unload the plugin, enter a cutscene and stand in water. Run it on Windows and
+   on macOS.
    **If this is not stable, stop here.**
 2. **DM only:** the real service, the panel controls and the safety rules.
 3. **Syncing** to players, including late joiners and hidden NPCs.
@@ -203,16 +220,21 @@ to draw names, and how many NPCs are practical.
 
 ## Later: initiative
 
-Initiative is being built separately ([its design](2026-12-24-initiative-design.md)). The two are meant
-to meet: a combatant in the tracker gets a body in the world.
+[Initiative](2026-12-24-initiative-design.md) shipped in v0.2.0. The two are meant to meet: a combatant
+in the tracker gets a body in the world. That link is not part of this work, which changes nothing in
+initiative. What v0.2.0 already settles for it:
 
-- **This work changes nothing in initiative,** and neither waits on the other's code.
-- Each NPC has its own random id, so a link can be added later without changing how NPCs are stored or
-  sent.
-- The link belongs on the DM's client. Hiding, revealing, renaming or defeating one side would then do
-  the matching thing to the other.
-- **Hidden has to agree on both sides.** A visible body for a hidden combatant gives the ambush away, so
-  the link needs its own short design.
+- **The link can be by id.** Every combatant and every NPC has a random id that is saved with the campaign.
+  The link itself is kept on the DM's client.
+- **A linked body must follow what players are shown, not the DM's fight.** While a hidden combatant acts,
+  players' screens are frozen on the last visible turn, and a defeat, removal or hiding of the combatant
+  being shown is held back until their view moves on. A body that vanished at once would give the hidden
+  enemy away. So `PlayerFightView` decides when players see the body change, and the DM sees it at once.
+- **The same goes for names.** Hidden monsters can be renumbered on the DM's screen, so a linked body shows
+  the name in the players' view.
+- **Revealing** shows the row and the body together.
+
+The link still needs its own short design.
 
 ## Later: everything else
 
