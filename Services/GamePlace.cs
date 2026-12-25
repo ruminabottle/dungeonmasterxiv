@@ -7,6 +7,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 using DungeonMasterXIV.Scenes;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 
@@ -105,6 +106,25 @@ public sealed class GamePlace
     /// <summary>Where this player stands and faces, or null when they are not in the world.</summary>
     public (Vector3 Position, float Facing)? Standing =>
         _objects.LocalPlayer is { } player ? (player.Position, player.Rotation) : null;
+
+    /// <summary>The level direction this player's camera looks in, or null when it cannot be read.</summary>
+    public unsafe Vector3? Looking
+    {
+        get
+        {
+            var cameras = CameraManager.Instance();
+            var camera = cameras is null ? null : cameras->Camera;
+            if (camera is null)
+            {
+                return null;
+            }
+
+            Vector3 from = camera->SceneCamera.Position;
+            Vector3 to = camera->SceneCamera.LookAtVector;
+            var level = (to - from) with { Y = 0f };
+            return level.LengthSquared() > 0.0001f ? Vector3.Normalize(level) : null;
+        }
+    }
 
     /// <summary>A zone's name in the game's language.</summary>
     public string ZoneName(uint zone)

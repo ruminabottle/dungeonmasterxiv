@@ -16,7 +16,7 @@ namespace DungeonMasterXIV.Windows;
 /// <summary>The panel's Scene tab, for the DM: the NPCs in the world, the controls for one, and the form for adding more.</summary>
 internal sealed class SceneTab
 {
-    private const float NudgeStep = 0.25f;
+    private const float NudgeStep = 0.1f;
 
     private readonly HostScene _scene;
 
@@ -317,27 +317,53 @@ internal sealed class SceneTab
         }
     }
 
-    /// <summary>Small moves, as the NPC sees them, so they mean the same wherever the camera is.</summary>
+    /// <summary>Small moves as the camera sees them, laid out like a controller's pad, with height beside it.</summary>
     private void DrawNudges(SceneNpc npc)
     {
         using (_fonts.Meta.Push())
         {
-            ImGui.TextColored(Palette.TextMuted, "Nudge, from where it's facing");
+            ImGui.TextColored(Palette.TextMuted, "Move it (hold to keep going)");
         }
 
-        var forward = new Vector3(MathF.Sin(npc.Facing), 0f, MathF.Cos(npc.Facing));
-        var left = new Vector3(forward.Z, 0f, -forward.X);
-        var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
-        Nudge(ref row, "Forward", forward);
-        Nudge(ref row, "Back", -forward);
-        Nudge(ref row, "Left", left);
-        Nudge(ref row, "Right", -left);
-        Nudge(ref row, "Up", Vector3.UnitY);
-        Nudge(ref row, "Down", -Vector3.UnitY);
+        var away = _place.Looking ?? new Vector3(MathF.Sin(npc.Facing), 0f, MathF.Cos(npc.Facing));
+        var right = new Vector3(-away.Z, 0f, away.X);
+        var step = ImGui.GetFrameHeight() + Metrics.Step;
+        var start = ImGui.GetCursorPos();
 
-        void Nudge(ref WrappingRow buttons, string label, Vector3 direction)
+        ImGui.PushButtonRepeat(true);
+        Arrow(1, 0, FontAwesomeIcon.ArrowUp, "Away from you", away);
+        Arrow(0, 1, FontAwesomeIcon.ArrowLeft, "Left", -right);
+        Arrow(2, 1, FontAwesomeIcon.ArrowRight, "Right", right);
+        Arrow(1, 2, FontAwesomeIcon.ArrowDown, "Towards you", -away);
+        Arrow(4, 0, FontAwesomeIcon.AngleDoubleUp, "Raise", Vector3.UnitY);
+        Arrow(4, 2, FontAwesomeIcon.AngleDoubleDown, "Lower", -Vector3.UnitY);
+        ImGui.PopButtonRepeat();
+
+        ImGui.SetCursorPos(start + new Vector2(4f * step, step));
+        ImGui.AlignTextToFramePadding();
+        using (_fonts.Meta.Push())
         {
-            if (buttons.Button(label))
+            ImGui.TextColored(Palette.TextMuted, "Height");
+        }
+
+        ImGui.SetCursorPos(start + new Vector2(0f, 3f * step));
+        ImGui.Dummy(Vector2.Zero);
+
+        void Arrow(int column, int line, FontAwesomeIcon icon, string label, Vector3 direction)
+        {
+            ImGui.SetCursorPos(start + (new Vector2(column, line) * step));
+            bool pressed;
+            using (_fonts.Icon.Push())
+            {
+                pressed = ImGui.Button($"{icon.ToIconString()}##{label}", new Vector2(ImGui.GetFrameHeight()));
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip(label);
+            }
+
+            if (pressed)
             {
                 _scene.Change(npc.Id, moved => moved.At(moved.Position + (direction * NudgeStep)));
             }
