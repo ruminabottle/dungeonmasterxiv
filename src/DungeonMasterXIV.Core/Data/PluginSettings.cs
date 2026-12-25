@@ -48,6 +48,9 @@ public sealed class PluginSettings
     /// <summary>Whether fights are announced to this player in their own game chat.</summary>
     public bool GameChatAlerts { get; set; } = true;
 
+    /// <summary>Whether a player sees the NPCs their DM places. The DM always sees their own.</summary>
+    public bool ShowNpcs { get; set; } = true;
+
     /// <summary>Monsters this player has used by targeting them, newest last, which the shipped list may lack.</summary>
     public List<KnownMonster> KnownMonsters { get; set; } = [];
 

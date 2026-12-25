@@ -89,12 +89,13 @@ public sealed partial class MonsterCatalog
     /// <remarks>The name is empty when the game has none fit to show.</remarks>
     public MonsterEntry? Find(uint baseId, uint nameId) => Read(new Sheets(_data), baseId, nameId);
 
-    /// <summary>Whether this game has the monster as it was saved or sent. An update can change or remove one.</summary>
-    public bool Has(MonsterLook look)
+    /// <summary>This game's own version of a monster that was saved or sent, or null when it has none: an update can
+    /// change or remove one, and what another player sends is never trusted.</summary>
+    public MonsterLook? Known(MonsterLook look)
     {
         ArgumentNullException.ThrowIfNull(look);
 
-        return Find(look.BaseId, look.NameId)?.Look.ModelId == look.ModelId;
+        return Find(look.BaseId, look.NameId)?.Look is { } own && own.ModelId == look.ModelId ? own : null;
     }
 
     /// <summary>Adds a monster the DM has just used by targeting it.</summary>

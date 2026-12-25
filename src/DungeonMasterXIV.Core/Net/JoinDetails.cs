@@ -22,6 +22,8 @@ public sealed record JoinDetails
 
     public bool? Fights { get; init; }
 
+    public bool? Npcs { get; init; }
+
     /// <summary>From the host on admitting a player: it answers a resume's challenge.</summary>
     public bool? ProvesResumes { get; init; }
 

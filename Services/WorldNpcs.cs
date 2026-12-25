@@ -33,16 +33,16 @@ public sealed unsafe class WorldNpcs : IDisposable
 
     private readonly Dictionary<Guid, Actor> _actors = [];
 
-    /// <summary>Whether this game has the monster. Making one that it lacks could crash the game.</summary>
-    private readonly Func<MonsterLook, bool> _exists;
+    /// <summary>This game's own version of a monster, or null. Making one that it lacks could crash the game.</summary>
+    private readonly Func<MonsterLook, MonsterLook?> _known;
 
     private bool _namesOff;
 
     private bool _disposed;
 
-    public WorldNpcs(IFramework framework, IGameGui gui, Func<MonsterLook, bool> exists, IPluginLog log)
+    public WorldNpcs(IFramework framework, IGameGui gui, Func<MonsterLook, MonsterLook?> known, IPluginLog log)
     {
-        _exists = exists;
+        _known = known;
         _framework = framework;
         _gui = gui;
         _log = log;
@@ -251,7 +251,7 @@ public sealed unsafe class WorldNpcs : IDisposable
             return;
         }
 
-        if (!_exists(actor.Npc.Look))
+        if (_known(actor.Npc.Look) is not { } look)
         {
             GiveUp(actor, "this game has no such monster");
             return;
@@ -279,7 +279,6 @@ public sealed unsafe class WorldNpcs : IDisposable
         actor.Address = (nint)chara;
         actor.BaseId = chara->BaseId;
 
-        var look = actor.Npc.Look;
         chara->CharacterSetup.SetupBNpc(look.BaseId, look.NameId);
         actor.BaseId = chara->BaseId;
         chara->ObjectKind = ObjectKind.BattleNpc;

@@ -95,7 +95,7 @@ public sealed class Scene
         return scene;
     }
 
-    private static bool IsSound(SceneNpc? npc) =>
+    internal static bool IsSound(SceneNpc? npc) =>
         npc is { Look.IsSound: true, Place.IsSound: true }
         && npc.Id != Guid.Empty
         && CleanName(npc.Name) == npc.Name

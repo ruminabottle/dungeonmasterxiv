@@ -18,6 +18,8 @@ internal sealed class SceneTab
 {
     private const float NudgeStep = 0.1f;
 
+    private readonly SessionCoordinator _coordinator;
+
     private readonly HostScene _scene;
 
     private readonly GamePlace _place;
@@ -62,6 +64,7 @@ internal sealed class SceneTab
         NpcGrab grab)
     {
         _grab = grab;
+        _coordinator = coordinator;
         _scene = coordinator.Scene;
         _fonts = fonts;
         _place = place;
@@ -149,7 +152,20 @@ internal sealed class SceneTab
                 + "Placing one here replaces them.");
         }
 
-        FittedText.Draw("Only you can see these for now. Players can't yet.", ImGui.GetContentRegionAvail().X, Palette.TextMuted);
+        ImGui.PushStyleColor(ImGuiCol.Text, Palette.TextMuted);
+        ImGui.TextWrapped("Players see these when they're in the same place. Everyone in the session is sent where each one is, except hidden ones.");
+        ImGui.PopStyleColor();
+
+        var outdated = _coordinator.Audience.Recipients
+            .Where(player => !_coordinator.Audience.SupportsNpcs(player.PeerCode))
+            .Select(player => player.DisplayName.Value)
+            .ToList();
+        if (outdated.Count > 0)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, Palette.Warning);
+            ImGui.TextWrapped($"Can't see NPCs until they update the plugin: {string.Join(", ", outdated)}");
+            ImGui.PopStyleColor();
+        }
     }
 
     /// <summary>One NPC, which opens or closes its controls when pressed.</summary>

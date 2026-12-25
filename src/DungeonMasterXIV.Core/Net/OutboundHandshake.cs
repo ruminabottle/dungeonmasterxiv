@@ -130,6 +130,7 @@ internal sealed class OutboundHandshake
                 LastSequence = _lastSequence(),
                 Audiences = true,
                 Fights = true,
+                Npcs = true,
                 Challenge = _join.ChallengeTheHost(),
             },
             code,
@@ -183,6 +184,7 @@ internal sealed class OutboundHandshake
             Proofs = ParticipantProof.ListFor(_claimedParticipantIds, code, keys.PublicKey, hostPublicKey),
             Audiences = true,
             Fights = true,
+            Npcs = true,
         };
 
         var sealedDetails = JoinDetailsCodec.Seal(key, details, code, WireMessageType.JoinRequest);

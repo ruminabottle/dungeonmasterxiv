@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using DungeonMasterXIV.Encounters;
+using DungeonMasterXIV.Scenes;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Seals the roster, closing notices, stream lines and fight views to each admitted member and sends them.</summary>
+/// <summary>Seals the roster, closing notices, stream lines, fight views and scene views to each admitted member and sends them.</summary>
 internal sealed class RosterBroadcast
 {
     private readonly RelayLink _link;
@@ -87,7 +88,14 @@ internal sealed class RosterBroadcast
     }
 
     /// <summary>Sends one member their view of the fight; false when it could not be handed to the relay link.</summary>
-    public bool PublishFightTo(AdmittedPeer peer, FightView view)
+    public bool PublishFightTo(AdmittedPeer peer, FightView view) =>
+        PublishTo(peer, new SessionContent { Fight = view });
+
+    /// <summary>Sends one member the NPCs they may see; false when it could not be handed to the relay link.</summary>
+    public bool PublishSceneTo(AdmittedPeer peer, SceneView view) =>
+        PublishTo(peer, new SessionContent { Scene = view });
+
+    private bool PublishTo(AdmittedPeer peer, SessionContent content)
     {
         if (_host.Keys() is not { } keys || _host.Code() is not { } code || !_link.IsReadyToSend)
         {
@@ -96,7 +104,7 @@ internal sealed class RosterBroadcast
 
         return SealTo(
             peer,
-            SessionContentCodec.Encode(new SessionContent { Fight = view }),
+            SessionContentCodec.Encode(content),
             WireEnvelope.AssociatedDataFor(code, WireMessageType.SessionPayload),
             keys,
             code);

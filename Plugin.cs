@@ -101,7 +101,7 @@ public sealed class Plugin : IDalamudPlugin
             Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Data", "Monsters", "monsters.csv"),
             _configurationStore.Configuration.Settings.KnownMonsters,
             log);
-        _worldNpcs = new WorldNpcs(framework, gameGui, monsters.Has, log);
+        _worldNpcs = new WorldNpcs(framework, gameGui, monsters.Known, log);
         _npcGrab = new NpcGrab(_sessionCoordinator.Scene, _place, gameGui, keys, _fonts);
         _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs, _npcGrab);
         var audience = new AudienceChoice();
@@ -141,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
             () => _hostingCampaign.Current,
             _campaignStore.Save,
             new CampaignStorageView(_campaignStore, new CampaignDeletion(_campaignStore, retainedLogs, _hostingCampaign)),
+            () => _worldNpcs.Problem,
             _fonts);
     }
 
@@ -247,11 +248,14 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Has a tick of its own, so that a failure elsewhere in the plugin never leaves NPCs out in a duty or cutscene.</summary>
     private void ShowNpcs(IFramework framework)
     {
-        var npcs = _sessionCoordinator.Scene.Npcs;
+        var hosting = _sessionCoordinator.InAHostedSession;
+        var npcs = hosting ? _sessionCoordinator.Scene.Npcs
+            : _configurationStore.Configuration.Settings.ShowNpcs ? _sessionCoordinator.CurrentSceneView.Npcs
+            : [];
         Place? here = null;
         try
         {
-            here = _sessionCoordinator.InAHostedSession && npcs.Count > 0 && _place.Blocked is null ? _place.Current : null;
+            here = npcs.Count > 0 && _place.Blocked is null ? _place.Current : null;
         }
         finally
         {

@@ -49,9 +49,17 @@ public sealed class AdmissionControl
         DisplayName displayName = default,
         RelinkClaim relink = default,
         bool supportsAudiences = false,
-        bool supportsFights = false) =>
+        bool supportsFights = false,
+        bool supportsNpcs = false) =>
         Receive(
-            PeerCodeFor(joinerPublicKey), joinerPublicKey, now, relink, displayName, supportsAudiences, supportsFights);
+            PeerCodeFor(joinerPublicKey),
+            joinerPublicKey,
+            now,
+            relink,
+            displayName,
+            supportsAudiences,
+            supportsFights,
+            supportsNpcs);
 
     public PeerCode PeerCodeFor(byte[] joinerPublicKey)
     {
@@ -76,7 +84,8 @@ public sealed class AdmissionControl
         RelinkClaim relink = default,
         DisplayName displayName = default,
         bool supportsAudiences = false,
-        bool supportsFights = false)
+        bool supportsFights = false,
+        bool supportsNpcs = false)
     {
         if (_hostKeys() is not { } hostKeys)
         {
@@ -90,7 +99,14 @@ public sealed class AdmissionControl
 
         var deadline = AdmissionDeadline.DecidedByHost(now);
         var request = new PendingAdmission(
-            peerCode, deadline, relink, joinerPublicKey, displayName, supportsAudiences, supportsFights);
+            peerCode,
+            deadline,
+            relink,
+            joinerPublicKey,
+            displayName,
+            supportsAudiences,
+            supportsFights,
+            supportsNpcs);
 
         Desk.Receive(request);
 
@@ -167,6 +183,7 @@ public sealed class AdmissionControl
 
         Audience.NoteAudiences(peer, details.Audiences ?? false);
         Audience.NoteFights(peer, details.Fights ?? false);
+        Audience.NoteNpcs(peer, details.Npcs ?? false);
         Drops.Forget(peer);
         _announcer.Accepted(code, memberPublicKey, hostKeys.PublicKey, answer);
         return (peer, details.LastSequence ?? 0);
@@ -231,6 +248,7 @@ public sealed class AdmissionControl
         var peer = Audience.Admit(peerCode, role, request?.JoinerPublicKey, displayName, participantId);
         Audience.NoteAudiences(peerCode, request?.SupportsAudiences ?? false);
         Audience.NoteFights(peerCode, request?.SupportsFights ?? false);
+        Audience.NoteNpcs(peerCode, request?.SupportsNpcs ?? false);
 
         ForgetDrop(peerCode);
         AnnounceAccepted(request?.JoinerPublicKey, participantId);

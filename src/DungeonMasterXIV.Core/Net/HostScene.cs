@@ -4,13 +4,20 @@ using DungeonMasterXIV.Scenes;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>The DM's scene while hosting: every change to the NPCs in the world goes through here.</summary>
+/// <summary>The DM's scene while hosting: every change goes through here, then out to the players it shows for.</summary>
 public sealed class HostScene
 {
+    private readonly SessionAudience _audience;
+    private readonly SceneBroadcast _broadcast;
     private readonly Func<bool> _hosting;
     private Scene _scene = new();
 
-    internal HostScene(Func<bool> hosting) => _hosting = hosting;
+    internal HostScene(SessionAudience audience, SceneBroadcast broadcast, Func<bool> hosting)
+    {
+        _audience = audience;
+        _broadcast = broadcast;
+        _hosting = hosting;
+    }
 
     public IReadOnlyList<SceneNpc> Npcs => _scene.Npcs;
 
@@ -52,10 +59,27 @@ public sealed class HostScene
         return Changed(true);
     }
 
+    /// <summary>Sends what was held back to keep to a few updates a second.</summary>
+    internal void Tick(TimeSpan sinceLastTick) => _broadcast.Tick(sinceLastTick, _scene);
+
+    internal void Joined(AdmittedPeer peer) => _broadcast.PublishTo(peer, _scene);
+
+    internal void Resumed(PeerCode peer)
+    {
+        if (_audience.Find(peer) is { } member)
+        {
+            _broadcast.PublishTo(member, _scene);
+        }
+    }
+
+    /// <summary>Sends every view again, because those sent as the host's link dropped may be lost.</summary>
+    internal void LinkRestored() => _broadcast.PublishAgain(_scene);
+
     /// <summary>Lets the scene go because the session is over. The fight goes first, which saves both.</summary>
     internal void Clear()
     {
         ReplacesUnreadable = false;
+        _broadcast.Clear();
         if (_scene.Npcs.Count > 0)
         {
             _scene = new Scene();
@@ -68,6 +92,7 @@ public sealed class HostScene
         {
             Revision++;
             ReplacesUnreadable = false;
+            _broadcast.Publish(_scene);
         }
 
         return changed;
