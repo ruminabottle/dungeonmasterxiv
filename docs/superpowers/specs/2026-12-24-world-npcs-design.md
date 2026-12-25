@@ -62,6 +62,27 @@ From reading other plugins' source on 2026-12-24. **None of it has been run by u
 **Licences:** this project is MIT. RaidsRewritten and FFXIVClientStructs are MIT. MasterEvent and Brio
 are GPL-3.0, and A Realm Repopulated is AGPL-3.0: learn from those, copy no code from them.
 
+## What the throwaway test showed
+
+Run in game on 2026-12-24 by the owner, on macOS with Dalamud 15.0.4.3 and one kind of monster. The code is
+on the local branch `spike/world-npc` and is not merged.
+
+- **Stable:** 46 NPCs made, no crash and no error. All but one of those taken away were removed by us. The
+  game had already deleted the other at logout, and looking the character up again noticed that.
+- **Works:** placing, turning, moving, resizing, naming, 20 quick rounds of placing and removing, standing in
+  water, changing zones, a duty, group pose, logging out, and reloading the plugin. Where they should, NPCs
+  came back by themselves.
+- **They appear 9 to 64 ms after being made.**
+- **The game shows no name** for an NPC that cannot be targeted, so the plugin draws it.
+- **Size has to be set on the drawn model** (`DrawObject.Scale`). The character's own `Scale` is read only
+  when the model is made. Set once, it stays.
+- **Eight at once cost nothing measurable:** 76 frames a second without them, 84 with. Larger models were not
+  tried.
+- **Build against the Dalamud version the game runs.** The default path on this Mac holds a different one, and
+  native code depends on it. `DALAMUD_HOME` selects it.
+- **Not tested:** Windows, Linux, other kinds of monster, and an NPC in view when a cutscene starts. The
+  cutscene itself was detected. **Windows must be tried before a release.**
+
 ## Approaches
 
 - **A. Create real game characters on each client. Recommended.** They are lit, animated and hidden
@@ -101,9 +122,8 @@ nothing special.
   change it. An empty name shows nothing. **(call)**
 - A name is up to 32 characters and is cleaned like a display name, by the host and again by each
   player's client. **(call)**
-- **The plugin draws the name itself,** rather than relying on the game's own nameplates. We have not
-  checked whether the game shows one for a character that cannot be targeted. A name we draw can show
-  through walls, so it fades out with distance. The throwaway test tries both ways. **(call)**
+- **The plugin draws the name itself,** because the game shows none for a character that cannot be
+  targeted. A name we draw can show through walls, so it fades out with distance. **(call)**
 - The DM's list shows the same name, so there is only one to keep track of.
 
 ### Placing
@@ -217,8 +237,7 @@ Made in the same pull request as the code:
 
 ## Open questions
 
-None for the owner. The throwaway test has to answer whether this is stable on Windows and macOS, how
-to draw names, and how many NPCs are practical.
+None for the owner. Whether this is stable on Windows is still to be tested.
 
 ## Later: initiative
 
