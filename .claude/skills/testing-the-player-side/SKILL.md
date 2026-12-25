@@ -11,50 +11,68 @@ NPCs in the newest saved campaign that has any, and never writes to it. It lets 
 
 Run everything from the root of the checkout being tested: the tool is built from that checkout's code.
 
+Paths below are for XIV on Mac, where `$XIV` is `~/Library/Application Support/XIV on Mac`. With XIVLauncher on
+Windows it is `%AppData%\XIVLauncher`, and on Linux `~/.xlcore`.
+
 ## 1. Without the game
 
 ```bash
 dotnet run --project tools/DungeonMasterXIV.StandInDm -- --selftest
+dotnet test tests/DungeonMasterXIV.Tests
 ```
 
-About 10 seconds, with a second client in the same process as the player. If anything says FAIL, fix that before
-asking the owner to test. `[link]` lines about having no campaign are normal.
+About 10 seconds once built. The first has a second client in the same process as the player. If anything fails, fix
+that before asking the owner to test. `[link]` lines about having no campaign are normal.
 
-## 2. With the game
+## 2. Make sure the game has the right build
 
-Start this **in the background**, and read its output for the address and code:
+An old build makes the whole test meaningless, and nothing above builds the plugin.
+
+1. Build it against the Dalamud version the game uses, the newest numbered folder in `$XIV/dalamud/Hooks`:
+   `DALAMUD_HOME="$XIV/dalamud/Hooks/<version>" dotnet build DungeonMasterXIV.csproj -c Debug`
+2. In `$XIV/dalamudConfig.json`, `DevPluginLoadLocations` must have this checkout's
+   `bin/Debug/DungeonMasterXIV.dll`, enabled. If it does not, give the owner the path to add in `/xlsettings` →
+   **Experimental**. Wine writes `/Users/…` as `Z:\Users\…`.
+3. The last `Dungeon Master XIV loaded` in `$XIV/logs/dalamud.log` must be later than the DLL. If it is not, the
+   owner switches the plugin off and on in `/xlplugins`. They must not press its trash icon, which deletes the DLL.
+
+## 3. With the game
+
+Run this **in the background**. It prints where the NPCs are, the steps, the address and the code:
 
 ```bash
 dotnet run --project tools/DungeonMasterXIV.StandInDm -- --demo
 ```
 
-Then give the owner these steps, with the real values filled in:
+Send the owner these steps with the real values filled in, and the printed list of what they should see:
 
-1. Load the build being tested. Leave any session.
-2. Stand where the NPC was placed: same world, zone and instance. (`Place` in the campaign file, or `list`.)
-3. **Settings → Connection → Relay address**: the printed `RELAY ADDRESS`. Say what the address was before.
-4. **Session** tab: join with the printed `SESSION CODE`.
-5. **Afterwards, put the old relay address back.** The default is `wss://relay.ruminabottle.com/session`.
+1. Leave any session.
+2. Go to the NPC: same world, zone and instance. Name the places, not their ids. The names are in the game's `World`
+   and `TerritoryType` data, which xivapi serves by id.
+3. **Settings → Connection → Relay address**: the printed `RELAY ADDRESS`. Tell them the present one, from
+   `RelayAddress` in `$XIV/pluginConfigs/DungeonMasterXIV.json`, so that they can put it back.
+4. Face the spot **before joining**. The demo starts as soon as they are let in, lasts a bit over a minute, and
+   runs once.
+5. **Session** tab → **Join**: the printed `SESSION CODE`, then **Request to join**.
+6. **Afterwards, put the old relay address back**, or they cannot join real sessions.
 
-The demo waits for them to join, then takes about 80 seconds: the NPC moves, turns, grows, is renamed, hides, moves
-while hidden, is revealed, moves many times quickly, survives the DM losing connection, is removed, is added again,
-and goes when the session ends. Each step prints `demo:` with what they should see. List the steps for them first.
+To see it again, restart it and send the new code. To choose the steps by hand, the owner runs it without `--demo`
+in their own terminal.
 
-To choose the steps by hand, the owner runs it without `--demo` in their own terminal and types `help`.
+## 4. Afterwards
 
-## 3. Afterwards
+- Compare the `demo` lines with what the owner saw, and look for `[ERR]` and `[DungeonMasterXIV]` lines in the log.
+- Check that `RelayAddress` is the old one again. If not, remind them.
+- Stop the run you started, and nothing else. `lsof -nP -iTCP:47811 -sTCP:LISTEN` then prints nothing.
 
-- Compare the `demo:` lines with what the owner saw, and look for `[ERR]` and `[DungeonMasterXIV]` lines in
-  Dalamud's log. On XIV on Mac that is `~/Library/Application Support/XIV on Mac/logs/dalamud.log`.
-- Check that `RelayAddress` in the plugin's settings file is the old one again. If not, remind them.
-- Stop the background run you started, and nothing else.
+## When something is wrong
 
-## If it does not start
-
-| It says | Do this |
+| Problem | Look at |
 |---|---|
-| No saved campaign has NPCs in it | Have the owner host in the game, place an NPC and end the session. Or pass `--campaign <file>`. |
-| Port 47811 is taken | An earlier run is still going. Stop it if you started it; otherwise ask. |
+| No saved campaign has NPCs in it | The owner hosts in the game, places an NPC and ends the session. Or pass `--campaign <file>`. |
+| Port 47811 is taken | An earlier run is still going. Stop it if you started it. Otherwise ask. |
+| They cannot join | Whether the address was typed exactly, and the run is still going. |
+| They joined but see nothing | The line `Their plugin can / can NOT show NPCs`: "can NOT" is an old build. Then the world, zone and instance, and **Show the NPCs my DM places in the world** in Settings. NPCs never show in a duty, cutscene or group pose. |
 
 ## What it does not prove
 

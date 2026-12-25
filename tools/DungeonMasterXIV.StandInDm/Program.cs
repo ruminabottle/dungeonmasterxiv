@@ -64,14 +64,35 @@ if (!dm.Session.Scene.Restore(saved))
     return 1;
 }
 
-Console.WriteLine($"{dm.Session.Scene.Npcs.Count} NPC(s) loaded.");
+Console.WriteLine($"{dm.Session.Scene.Npcs.Count} NPC(s) loaded. These ids are the game's own:");
+foreach (var npc in dm.Session.Scene.Npcs)
+{
+    var place = npc.Place;
+    Console.WriteLine(
+        $"  {(npc.Name.Length > 0 ? npc.Name : "(no name)")}: world {place.World}, zone {place.Zone}, instance {place.Instance}, "
+        + $"ward {place.Ward?.ToString(CultureInfo.InvariantCulture) ?? "none"}, house {place.House?.ToString(CultureInfo.InvariantCulture) ?? "none"}, "
+        + $"at x {npc.X:0.0}, height {npc.Y:0.0}, z {npc.Z:0.0}");
+}
 var typed = new ConcurrentQueue<string>();
 new Thread(() => { while (Console.ReadLine() is { } line) typed.Enqueue(line); }) { IsBackground = true }.Start();
 
 var shown = false;
-var demo = args.Contains("--demo") ? Demo.Steps(dm).GetEnumerator() : null;
+var demo = args.Contains("--demo") ? Demo.Steps(dm) : [];
+var step = 0;
 var demoWait = 0.0;
-Commands.Help();
+if (demo.Count == 0)
+{
+    Commands.Help();
+}
+else
+{
+    Console.WriteLine("The demo runs once, from the moment the player is let in. They should see:");
+    for (var i = 0; i < demo.Count; i++)
+    {
+        Console.WriteLine($"  {i + 1}. {demo[i].Say}");
+    }
+}
+
 while (true)
 {
     dm.Tick();
@@ -94,10 +115,11 @@ while (true)
         dm.Session.Admit(request.PeerCode);
     }
 
-    if (demo is not null && dm.Session.Audience.Recipients.Count > 0 && (demoWait -= Client.Step.TotalSeconds) <= 0)
+    if (step < demo.Count && dm.Session.Audience.Recipients.Count > 0 && (demoWait -= Client.Step.TotalSeconds) <= 0)
     {
-        if (demo.MoveNext()) { Console.WriteLine($"demo: {demo.Current.Say}"); demoWait = demo.Current.Wait; }
-        else { Console.WriteLine("demo: finished. Commands still work."); demo = null; }
+        demo[step].Do();
+        demoWait = demo[step].Wait;
+        Console.WriteLine($"demo {++step}: {demo[step - 1].Say}");
     }
 
     while (typed.TryDequeue(out var line))
@@ -272,27 +294,29 @@ static class Commands
 
 static class Demo
 {
-    public static IEnumerable<(string Say, double Wait)> Steps(Client dm)
+    /// <summary>What to do, what the player should then see, and how many seconds to leave for looking.</summary>
+    public static IReadOnlyList<(Action Do, string Say, double Wait)> Steps(Client dm)
     {
         var scene = dm.Session.Scene;
-        var id = (scene.Npcs.FirstOrDefault(n => !n.Hidden) ?? scene.Npcs[0]).Id;
-        var before = scene.Npcs.First(n => n.Id == id);
-        void Set(Func<SceneNpc, SceneNpc> change) => scene.Change(id, change);
-        Set(n => n with { Hidden = false });
-        yield return ("you should see the NPC where you placed it", 8);
-        Set(n => n.At(n.Position + new Vector3(2, 0, 0))); yield return ("moved 2 yalms east", 4);
-        Set(n => n with { Facing = Scene.Turned(n.Facing + MathF.PI) }); yield return ("turned around", 4);
-        Set(n => n with { Size = 2f }); yield return ("size 2", 4);
-        Set(n => n with { Name = "Old Grey" }); yield return ("renamed to Old Grey", 4);
-        Set(n => n with { Hidden = true }); yield return ("hidden: it should be gone completely, name too", 6);
-        Set(n => n.At(before.Position)); yield return ("moved while hidden: nothing should appear", 5);
-        Set(n => n with { Hidden = false }); yield return ("revealed, back at its first spot", 5);
-        Commands.Flood(dm, id); yield return ("many quick moves, ending 2 yalms east", 4);
-        dm.Link.Drop(); yield return ("DM's connection cut: the NPC should stay", 6);
-        Set(n => n with { Size = 1f }); dm.Link.Restore(); yield return ("changed to size 1 while away, then reconnected: it should catch up", 10);
-        scene.Remove(id); yield return ("removed: it should be gone", 5);
-        var back = scene.Add(before with { Hidden = false }); yield return (back is null ? "could not add it again" : "added again", 5);
-        dm.End(); yield return ("session ended: everything should be gone", 1);
+        var before = scene.Npcs.FirstOrDefault(n => !n.Hidden) ?? scene.Npcs[0];
+        void Set(Func<SceneNpc, SceneNpc> change) => scene.Change(before.Id, change);
+        return
+        [
+            (() => Set(n => n with { Hidden = false }), "the NPC is where you placed it", 8),
+            (() => Set(n => n.At(n.Position + new Vector3(2, 0, 0))), "it moves 2 yalms east", 4),
+            (() => Set(n => n with { Facing = Scene.Turned(n.Facing + MathF.PI) }), "it turns around", 4),
+            (() => Set(n => n with { Size = 2f }), "it is at size 2", 4),
+            (() => Set(n => n with { Name = "Old Grey" }), "its name is Old Grey", 4),
+            (() => Set(n => n with { Hidden = true }), "it is gone completely, name too", 6),
+            (() => Set(n => n.At(before.Position)), "still nothing, though it was moved while hidden", 5),
+            (() => Set(n => n with { Hidden = false }), "it is back, at its first spot", 5),
+            (() => Commands.Flood(dm, before.Id), "it slides 2 yalms east", 4),
+            (() => dm.Link.Drop(), "it stays, though the DM has lost connection", 6),
+            (() => { Set(n => n with { Size = 1f }); dm.Link.Restore(); }, "it is at size 1 once the DM has reconnected", 10),
+            (() => scene.Remove(before.Id), "it is gone", 5),
+            (() => scene.Add(before with { Hidden = false }), "it is back as it was at the start", 5),
+            (dm.End, "it is gone, and the session has ended", 1),
+        ];
     }
 }
 
