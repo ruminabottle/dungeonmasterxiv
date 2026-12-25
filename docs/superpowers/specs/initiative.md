@@ -449,6 +449,12 @@ The rest of the rules are in [the design](2026-12-24-initiative-design.md), unde
   session, everyone sees the same empty state as Chat.
 - **A double click counts once.** The buttons that move the encounter on ignore a press within half a second
   of the change that put them there.
+- **The list scrolls to whoever's turn begins,** but not while the mouse is over it or a menu is open.
+- **Reveal on a row takes two presses.** The first asks, for 3 seconds, because players cannot unsee it.
+- While the encounter is running, each row has a button that marks it defeated, or undoes that. Right-clicking
+  a row opens its ⋯ menu.
+- Handing a hidden combatant to a player says that it reveals it.
+- Enter in the form for adding a monster adds it.
 - Removing a combatant once the encounter has started asks first, as ending it does.
 - While the session is reconnecting or closing, one line above the card says so.
 - Layout and wording are in [the design](2026-12-24-initiative-design.md), under "The Initiative tab".

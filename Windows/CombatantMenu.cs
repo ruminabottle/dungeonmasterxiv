@@ -181,7 +181,7 @@ internal sealed class CombatantMenu(
     {
         if (table.Any(player => player.Seat != combatant.OwnerSeat))
         {
-            using var menu = ImRaii.Menu("Hand to…");
+            using var menu = ImRaii.Menu(combatant.Hidden ? "Hand to… (reveals it)###hand" : "Hand to…###hand");
             if (menu.Success)
             {
                 foreach (var player in table.Where(player => player.Seat != combatant.OwnerSeat))

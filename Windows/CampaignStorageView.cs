@@ -142,7 +142,7 @@ internal sealed class CampaignStorageView
     {
         ImGui.TextWrapped(loss);
 
-        if (ActionRow.Edged("Yes, delete", Palette.Danger, Palette.Danger))
+        if (ActionRow.Danger("Yes, delete"))
         {
             _prompt.Confirm();
         }

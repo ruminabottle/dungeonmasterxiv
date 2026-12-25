@@ -52,7 +52,8 @@ Every value has a role name. Components use roles, never raw values.
 | `Text` | `#E9DFC9` | body (≥ 12.6:1) |
 | `TextMuted` | `#B5A888` | timestamps, hints, event lines (≥ 7.1:1) |
 | `Gold` | `#C9A65A` | active state, focus, primary edge (≥ 7.2:1) |
-| `GoldBright` | `#F2D891` | roll totals (≥ 12.0:1) |
+| `GoldBright` | `#F2D891` | roll totals, text on `GoldSurface` (≥ 12.0:1 on the plain surfaces) |
+| `GoldSurface` | `#473B24` | fill of a primary button and of the item picked in a list. `GoldSurfaceHover` `#57492B` and `GoldSurfaceActive` `#655431` under the mouse and pressed |
 | `GoldLabel` | `#D8BF86` | titles, section labels, badges (≥ 9.3:1) |
 | `PrivateSurface` / `PrivateRule` / `PrivateText` | `#1F1A22` / `#6A5478` / `#CFC2DC` | private content, when built (text ≥ 9.9:1) |
 | `Warning` | `#D9824A` | reconnecting, code changed (≥ 5.8:1) |
@@ -106,7 +107,7 @@ draws itself in the theme. It never reads session state. Behaviour stays in the 
 | `EventLine` | A membership event as one compact `TextMuted` line, not a card: "Eli (Tuka) lost connection · 21:06". A gap draws as a `RuleSoft` rule reading "Some messages were not held." |
 | `RollCard` | `Speaker` and time, then the label as a `Title` heading (when given), the expression on a `SurfaceSunk` bar, every die (kept dice plain, set-aside dice struck through and muted), and the total in `Total` on its own bar. The "no dice survived" notice is written in words (A-2.3b). A local roll adds "Only you saw this." |
 | `Banner` | Info, warning or danger: a 3px left edge in `Gold`, `Warning` or `Danger`, an icon, and wrapped text. |
-| `ActionRow` | Buttons in a row. Primary has a `Gold` edge, secondary a `RuleStrong` edge. Danger has `Danger` text and edge and asks for confirmation on the first press. |
+| `ActionRow` | Buttons in a row. Primary has a `GoldSurface` fill, a `Gold` edge and `GoldBright` text; secondary a `RuleStrong` edge. Danger has `Danger` text and edge, darkens under the mouse, and asks for confirmation on the first press. |
 | `RosterRow` | `Speaker`, `RoleBadge`, and the word "away" in `TextMuted` while disconnected. |
 | `CodeDisplay` | The session code in `Title` at 20, with a Copy button (session-layer R-1.3i). |
 | `EmptyState` | What will appear here and how to make it appear, in one or two lines, with an optional button. |

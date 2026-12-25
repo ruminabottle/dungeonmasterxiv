@@ -66,6 +66,11 @@ internal sealed class SceneTab
 
     private readonly BonusField _bonus = new();
 
+    /// <summary>The bonus for the open NPC, should it join the fight.</summary>
+    private readonly BonusField _joinBonus = new();
+
+    private readonly Action _showInitiative;
+
     /// <summary>The combatant that the next NPC placed is the body of, or null.</summary>
     private Guid? _bodyFor;
 
@@ -76,8 +81,10 @@ internal sealed class SceneTab
         MonsterCatalog catalog,
         GamePlace place,
         WorldNpcs world,
-        NpcGrab grab)
+        NpcGrab grab,
+        Action showInitiative)
     {
+        _showInitiative = showInitiative;
         _grab = grab;
         _coordinator = coordinator;
         _scene = coordinator.Scene;
@@ -270,7 +277,7 @@ internal sealed class SceneTab
         if (_removing)
         {
             ImGui.TextWrapped(npc.Name.Length > 0 ? $"Remove {npc.Name}?" : "Remove this NPC?");
-            var yes = ActionRow.Edged("Yes, remove", Palette.Danger, Palette.Danger) && _guard.Allows(_now);
+            var yes = ActionRow.Danger("Yes, remove") && _guard.Allows(_now);
             ImGui.SameLine();
             if (ActionRow.Secondary("Cancel") || yes)
             {
@@ -284,10 +291,6 @@ internal sealed class SceneTab
 
             return;
         }
-
-        DrawName(npc);
-        DrawFacingAndSize(npc);
-        DrawNudges(npc);
 
         var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
         var cannotGrab = unavailable ?? (npc.Down ? "It's defeated, so it isn't in the world." : null) ?? (npc.Place != _place.Current ? "It's somewhere else. Use Move here first." : null);
@@ -314,11 +317,14 @@ internal sealed class SceneTab
         }
 
         row.Place(WrappingRow.ButtonWidth("Remove"));
-        if (ActionRow.Edged("Remove", Palette.Danger, Palette.Danger))
+        if (ActionRow.Danger("Remove"))
         {
             _removing = true;
         }
 
+        DrawName(npc);
+        DrawFacingAndSize(npc);
+        DrawNudges(npc);
         ImGui.Dummy(new Vector2(0f, Metrics.Step));
     }
 
@@ -420,7 +426,13 @@ internal sealed class SceneTab
             ImGui.TextColored(Palette.TextMuted, "Height");
         }
 
-        ImGui.SetCursorPos(start + new Vector2(0f, 3f * step));
+        var below = start + new Vector2(0f, 3f * step);
+        if (_scene.CanJoinTheFight(npc.Id))
+        {
+            below.Y = MathF.Max(below.Y, DrawJoining(npc, start, 5f * step, below.Y));
+        }
+
+        ImGui.SetCursorPos(below);
         ImGui.Dummy(Vector2.Zero);
 
         void Arrow(int column, int line, FontAwesomeIcon icon, string label, Vector3 direction)
@@ -447,6 +459,62 @@ internal sealed class SceneTab
                 _scene.Change(npc.Id, moved => moved.At(moved.Position + (direction * NudgeStep)));
             }
         }
+    }
+
+    /// <summary>Puts the NPC in the fight. Beside the arrows, or under them when there is no room; returns where it ends.</summary>
+    private float DrawJoining(SceneNpc npc, Vector2 pad, float padWidth, float underPad)
+    {
+        const string Label = "Add to initiative";
+        var gap = 4f * Metrics.Step;
+        ImGui.SetCursorPos(pad);
+        var beside = padWidth + gap + BonusField.Width + ImGui.GetStyle().ItemSpacing.X + WrappingRow.ButtonWidth(Label)
+            <= ImGui.GetContentRegionAvail().X;
+        ImGui.SetCursorPos(beside ? pad + new Vector2(padWidth + gap, 0f) : new Vector2(pad.X, underPad));
+
+        using (ImRaii.Group())
+        {
+            FieldLabel.Draw(_fonts, "Bonus");
+            _joinBonus.Draw("##join-bonus");
+            ImGui.SameLine();
+            var problem = _joinBonus.Value is null ? FightText.BonusRange : FightText.FullRefusal(1, InTheFight);
+            if (problem is not null)
+            {
+                ActionRow.Unavailable(Label, problem);
+            }
+            else if (ActionRow.Secondary(Label) && _guard.Allows(_now))
+            {
+                _scene.AddToFight(npc.Id, _joinBonus.Value ?? 0);
+            }
+
+            if (_coordinator.Fight.Current is null)
+            {
+                DrawStartsAFight();
+            }
+        }
+
+        return ImGui.GetCursorPosY();
+    }
+
+    /// <summary>How many are in the fight, or would be once one is set up.</summary>
+    private int InTheFight => _coordinator.Fight.Current?.Combatants.Count ?? _coordinator.Audience.Recipients.Count;
+
+    private void DrawStartsAFight()
+    {
+        using var meta = _fonts.Meta.Push();
+        using var colour = ImRaii.PushColor(ImGuiCol.Text, Palette.Warning);
+        ImGui.TextWrapped(FightText.StartsAFight);
+    }
+
+    /// <summary>How tall what follows the monster picker is, so that its list can leave room.</summary>
+    private float HeightBelowPicker(bool withHowMany, bool startsAFight)
+    {
+        var spacing = ImGui.GetStyle().ItemSpacing.Y;
+        using var meta = _fonts.Meta.Push();
+        var label = ImGui.GetTextLineHeight() + spacing;
+        var warning = startsAFight
+            ? ImGui.CalcTextSize(FightText.StartsAFight, false, ImGui.GetContentRegionAvail().X).Y + spacing
+            : 0f;
+        return (withHowMany ? label : 0f) + warning;
     }
 
     private void DrawAdding(Place? here, string? unavailable)
@@ -476,10 +544,18 @@ internal sealed class SceneTab
                 new NamedLine("Pick a body for ", bodyFor.Name, string.Empty), ImGui.GetContentRegionAvail().X, Palette.GoldLabel);
         }
 
-        _picker.Draw();
+        var startsAFight = bodyFor is null && _toFight && _coordinator.Fight.Current is null;
+        _picker.Draw(
+            ((bodyFor is null ? 2f : 1f) * ImGui.GetFrameHeightWithSpacing())
+            + HeightBelowPicker(bodyFor is null, startsAFight));
         if (bodyFor is null)
         {
             DrawHowMany();
+        }
+
+        if (startsAFight)
+        {
+            DrawStartsAFight();
         }
 
         var count = bodyFor is null ? _count : 1;
@@ -490,7 +566,7 @@ internal sealed class SceneTab
                 : count > room ? $"Only {room} more will fit. {Scene.MaxNpcs} can be placed."
                 : bodyFor is null && _toFight
                     ? _bonus.Value is null ? FightText.BonusRange
-                        : FightText.FullRefusal(count, _coordinator.Fight.Current?.Combatants.Count ?? _coordinator.Audience.Recipients.Count)
+                        : FightText.FullRefusal(count, InTheFight)
                 : null);
         var row = WrappingRow.Within(ImGui.GetContentRegionAvail().X);
         if (row.Button("Place here", primary: true, unavailable: problem) && _guard.Allows(_now))
@@ -505,7 +581,7 @@ internal sealed class SceneTab
         }
         else if (row.Button("Cancel"))
         {
-            _bodyFor = null;
+            BackToInitiative();
         }
 
         if (_scene.Npcs.Count > 0 && row.Button("Done adding"))
@@ -543,7 +619,13 @@ internal sealed class SceneTab
                 _addHidden);
             if (_bodyFor is { } combatant)
             {
-                return _scene.AddBodyFor(combatant, one);
+                if (!_scene.AddBodyFor(combatant, one))
+                {
+                    return false;
+                }
+
+                BackToInitiative();
+                return true;
             }
 
             // A row across the way the DM faces, with the DM in the middle.
@@ -553,6 +635,14 @@ internal sealed class SceneTab
                 .ToList();
             return _toFight ? _scene.AddToFight(all, _bonus.Value ?? 0) : all.TrueForAll(npc => _scene.Add(npc) is not null);
         }
+    }
+
+    /// <summary>Returns to the fight, which is where giving a monster a body began.</summary>
+    private void BackToInitiative()
+    {
+        _bodyFor = null;
+        _adding = false;
+        _showInitiative();
     }
 
     private void DrawHowMany()
@@ -600,6 +690,7 @@ internal sealed class SceneTab
     private void Close()
     {
         _open = null;
+        _joinBonus.Reset();
         _name = string.Empty;
         _nameRefusal = null;
         _nameFollowed = false;

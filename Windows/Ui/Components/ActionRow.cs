@@ -4,12 +4,28 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace DungeonMasterXIV.Windows.Ui.Components;
 
-/// <summary>The button vocabulary: primary with a gold edge, secondary with a strong rule edge.</summary>
+/// <summary>The button vocabulary: primary filled with gold, secondary with a strong rule edge, danger in red.</summary>
 internal static class ActionRow
 {
-    public static bool Primary(string label) => Edged(label, Palette.Gold, Palette.Text);
+    public static bool Primary(string label)
+    {
+        using var fill = ImRaii.PushColor(ImGuiCol.Button, Palette.GoldSurface)
+            .Push(ImGuiCol.ButtonHovered, Palette.GoldSurfaceHover)
+            .Push(ImGuiCol.ButtonActive, Palette.GoldSurfaceActive);
+        return Edged(label, Palette.Gold, Palette.GoldBright);
+    }
 
     public static bool Secondary(string label) => Edged(label, Palette.RuleStrong, Palette.Text);
+
+    /// <summary>A button in this colour, such as danger. It darkens under the mouse, because its text is hard to read on anything lighter.</summary>
+    public static bool Warned(string label, Vector4 colour)
+    {
+        using var fill = ImRaii.PushColor(ImGuiCol.ButtonHovered, Palette.SurfaceSunk)
+            .Push(ImGuiCol.ButtonActive, Palette.Surface);
+        return Edged(label, colour, colour);
+    }
+
+    public static bool Danger(string label) => Warned(label, Palette.Danger);
 
     /// <summary>A disabled button with a tooltip saying why it cannot be pressed.</summary>
     public static void Unavailable(string label, string why)
@@ -25,7 +41,7 @@ internal static class ActionRow
         }
     }
 
-    internal static bool Edged(string label, Vector4 edge, Vector4 text)
+    private static bool Edged(string label, Vector4 edge, Vector4 text)
     {
         using var colours = ImRaii.PushColor(ImGuiCol.Border, edge).Push(ImGuiCol.Text, text);
         return ImGui.Button(label);
@@ -42,7 +58,7 @@ internal sealed class DangerAction
     {
         if (!_armed)
         {
-            if (ActionRow.Edged(label, Palette.Danger, Palette.Danger))
+            if (ActionRow.Danger(label))
             {
                 _armed = true;
             }
@@ -50,7 +66,7 @@ internal sealed class DangerAction
             return false;
         }
 
-        var confirmed = ActionRow.Edged(confirmLabel, Palette.Danger, Palette.Danger);
+        var confirmed = ActionRow.Danger(confirmLabel);
         ImGui.SameLine();
         if (ActionRow.Secondary(cancelLabel) || confirmed)
         {

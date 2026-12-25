@@ -104,7 +104,7 @@ public sealed class Plugin : IDalamudPlugin
             log);
         _worldNpcs = new WorldNpcs(framework, gameGui, monsters.Known, log);
         _npcGrab = new NpcGrab(_sessionCoordinator.Scene, _place, gameGui, keys, _fonts);
-        _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs, _npcGrab);
+        _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs, _npcGrab, () => _panel.Select(PanelTab.Initiative));
         var audience = new AudienceChoice();
         _initiativeTab = new InitiativeTab(
             _sessionCoordinator,

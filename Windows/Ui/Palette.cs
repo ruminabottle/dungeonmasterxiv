@@ -18,6 +18,9 @@ internal static class Palette
     public static readonly Vector4 Gold = Hex("C9A65A");
     public static readonly Vector4 GoldBright = Hex("F2D891");
     public static readonly Vector4 GoldLabel = Hex("D8BF86");
+    public static readonly Vector4 GoldSurface = Hex("473B24");
+    public static readonly Vector4 GoldSurfaceHover = Hex("57492B");
+    public static readonly Vector4 GoldSurfaceActive = Hex("655431");
     public static readonly Vector4 PrivateSurface = Hex("1F1A22");
     public static readonly Vector4 PrivateRule = Hex("6A5478");
     public static readonly Vector4 PrivateText = Hex("CFC2DC");
