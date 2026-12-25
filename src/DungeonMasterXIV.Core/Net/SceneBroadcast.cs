@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Scenes;
 
 namespace DungeonMasterXIV.Net;
 
 /// <summary>Sends members the NPCs they may see when those change, a few times a second at most.</summary>
-internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience audience)
+internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience audience, Func<FightView> fight)
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(250);
 
@@ -39,7 +40,7 @@ internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience aud
     public void PublishTo(AdmittedPeer peer, Scene scene)
     {
         _sent.Remove(peer.PeerCode);
-        SendIfChanged(peer, SceneView.For(scene, _shownAs));
+        SendIfChanged(peer, SceneView.For(scene, fight(), _shownAs));
     }
 
     /// <summary>Sends every member their view at once, even if nothing has changed.</summary>
@@ -73,7 +74,7 @@ internal sealed class SceneBroadcast(RosterBroadcast roster, SessionAudience aud
             _sent.Remove(departed);
         }
 
-        var view = SceneView.For(scene, _shownAs);
+        var view = SceneView.For(scene, fight(), _shownAs);
         foreach (var peer in audience.Recipients)
         {
             // Only a real send starts the wait, so a hidden NPC's changes never delay a visible one's.

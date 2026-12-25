@@ -87,7 +87,7 @@ public static class SessionContentCodec
         }
 
         var kept = npcs
-            .Where(npc => npc is { Hidden: false })
+            .Where(npc => npc is { Hidden: false, Down: false })
             .Select(npc => npc with { Name = Scene.CleanName(npc.Name) ?? string.Empty })
             .Where(Scene.IsSound)
             .DistinctBy(npc => npc.Id)

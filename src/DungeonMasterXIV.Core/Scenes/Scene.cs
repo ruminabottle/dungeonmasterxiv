@@ -38,6 +38,10 @@ public sealed class Scene
         return added;
     }
 
+    /// <summary>Whether all of these would fit and could be placed.</summary>
+    internal bool CanAdd(IReadOnlyCollection<SceneNpc> npcs) =>
+        _npcs.Count + npcs.Count <= MaxNpcs && npcs.All(npc => IsSound(npc with { Id = Guid.NewGuid() }));
+
     /// <summary>Changes an NPC; false when it is gone, nothing changed, or the result could not be right.</summary>
     public bool Change(Guid id, Func<SceneNpc, SceneNpc> change)
     {
@@ -79,13 +83,28 @@ public sealed class Scene
         return CleanName(cut) ?? string.Empty;
     }
 
+    /// <summary>A monster's name as the fight can take it, which allows less punctuation than the game.</summary>
+    public static string NameInFight(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        var plain = new StringBuilder(name.Length);
+        foreach (var rune in name.EnumerateRunes())
+        {
+            plain.Append(IsPunctuation(rune) && !DisplayName.TryParse(rune.ToString(), out _) ? "-" : rune.ToString());
+        }
+
+        return DisplayName.TryParse(plain.ToString(), out var clean) ? clean.Value : "Monster";
+    }
+
     /// <summary>Brings an angle into the half turn either side of zero, as the game keeps them.</summary>
     public static float Turned(float radians) => MathF.IEEERemainder(radians, MathF.Tau);
 
     /// <summary>Rebuilds a scene, or returns null when any part of it could not have been placed.</summary>
     internal static Scene? From(IReadOnlyList<SceneNpc?> npcs)
     {
-        if (npcs.Count > MaxNpcs || !npcs.All(IsSound) || npcs.DistinctBy(npc => npc!.Id).Count() != npcs.Count)
+        if (npcs.Count > MaxNpcs || !npcs.All(IsSound) || npcs.DistinctBy(npc => npc!.Id).Count() != npcs.Count
+            || npcs.Where(npc => npc!.Combatant is not null).GroupBy(npc => npc!.Combatant).Any(tied => tied.Count() > 1))
         {
             return null;
         }
@@ -98,6 +117,7 @@ public sealed class Scene
     internal static bool IsSound(SceneNpc? npc) =>
         npc is { Look.IsSound: true, Place.IsSound: true }
         && npc.Id != Guid.Empty
+        && (!npc.Down || npc.Combatant is not null)
         && CleanName(npc.Name) == npc.Name
         && IsCoordinate(npc.X) && IsCoordinate(npc.Y) && IsCoordinate(npc.Z)
         && float.Abs(npc.Facing) <= MathF.Tau
