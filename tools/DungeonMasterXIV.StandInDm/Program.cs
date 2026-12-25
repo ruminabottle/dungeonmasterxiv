@@ -289,6 +289,20 @@ static class Commands
         return true;
     }
 
+    public static Guid Combatant(Client dm, string name) => dm.Session.Fight.Current!.Combatants.Single(c => c.Name == name).Id;
+
+    /// <summary>Starts with the goblins at the top in order, and everyone else after them.</summary>
+    public static void StartFight(Client dm)
+    {
+        var fight = dm.Session.Fight;
+        foreach (var combatant in fight.Current!.Combatants.ToList())
+        {
+            fight.SetNumber(combatant.Id, combatant.CharacterOf is null ? 30 - combatant.NameNumber : 1);
+        }
+
+        fight.Start();
+    }
+
     public static void Flood(Client dm, Guid id)
     {
         for (var i = 0; i < 100; i++)
@@ -323,7 +337,14 @@ static class Demo
             (() => { Set(n => n with { Size = 1f }); dm.Link.Restore(); }, "it is at size 1 once the DM has reconnected", 10),
             (() => scene.Remove(before.Id), "it is gone", 5),
             (() => scene.Add(before with { Hidden = false }), "it is back as it was at the start", 5),
-            (dm.End, "it is gone, and the session has ended", 1),
+            (() => scene.AddToFight([.. Enumerable.Range(1, 3).Select(i => before.At(before.Position + new Vector3(2 * i, 0, 0)) with { Name = "Goblin" })], 0),
+                "three more of it stand in a row to the east, called Goblin 1 to 3, and are in the Initiative tab", 8),
+            (() => Commands.StartFight(dm), "Goblin 1 has a marker over its name", 6),
+            (() => dm.Session.Fight.Next(), "the marker is over Goblin 2", 5),
+            (() => dm.Session.Fight.SetDefeated(Commands.Combatant(dm, "Goblin 3"), true), "Goblin 3 is gone, and is defeated in the Initiative tab", 6),
+            (() => dm.Session.Fight.SetDefeated(Commands.Combatant(dm, "Goblin 3"), false), "Goblin 3 is back", 5),
+            (() => dm.Session.Fight.End(), "the fight is over, the three still stand there, and no marker is left", 6),
+            (dm.End, "everything is gone, and the session has ended", 1),
         ];
     }
 }
@@ -369,6 +390,14 @@ static class SelfTest
         Commands.Run(dm, "drop"); Pump(2); Check("NPC stays while the DM is cut off", Seen() is not null && dm.Session.InAHostedSession && !dm.Link.IsConnected);
         Commands.Run(dm, "size 1 3"); Commands.Run(dm, "restore");
         Check("change made while cut off arrives after restore", Until(() => Seen()?.Size == 3f, 40));
+        var bodies = Enumerable.Range(0, 3).Select(_ => dm.Session.Scene.Npcs[0] with { Name = "Goblin" }).ToList();
+        string[] Names() => [.. player.Session.CurrentSceneView.Npcs.Select(n => n.Name).Order()];
+        Guid? Acting() => player.Session.CurrentSceneView.Npcs.SingleOrDefault(n => n.Combatant is { } c && c == player.Session.CurrentFightView.ActingId)?.Combatant;
+        Check("bodies are added with the fight", dm.Session.Scene.AddToFight(bodies, 0) && Until(() => Names() is ["Goblin 1", "Goblin 2", "Goblin 3", _]));
+        Commands.StartFight(dm); Check("player can tell whose turn it is", Until(() => Acting() == Commands.Combatant(dm, "Goblin 1")));
+        dm.Session.Fight.SetDefeated(Commands.Combatant(dm, "Goblin 3"), true); Check("defeated body goes", Until(() => Names() is ["Goblin 1", "Goblin 2", _]));
+        dm.Session.Fight.SetDefeated(Commands.Combatant(dm, "Goblin 3"), false); Check("undo brings it back", Until(() => Names().Length == 4));
+        dm.Session.Fight.End(); Check("bodies stay after the fight, tied to nothing", Until(() => player.Session.CurrentSceneView.Npcs is { Count: 4 } left && left.All(n => n.Combatant is null)));
         Commands.Run(dm, "end"); Check("end removes everything", Until(() => player.Session.CurrentSceneView.Npcs.Count == 0));
         Console.WriteLine(failed == 0 ? "All passed." : $"{failed} failed.");
         return failed == 0 ? 0 : 1;

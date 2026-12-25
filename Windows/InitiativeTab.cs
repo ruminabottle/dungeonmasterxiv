@@ -53,7 +53,7 @@ internal sealed class InitiativeTab
     /// <summary>How tall the DM's controls were last frame; the list takes the rest.</summary>
     private float _controlsHeight;
 
-    public InitiativeTab(SessionCoordinator coordinator, UiFonts fonts, JoinFlowView joinFlow, Action showSession)
+    public InitiativeTab(SessionCoordinator coordinator, UiFonts fonts, JoinFlowView joinFlow, Action showSession, Action<Guid> giveBody)
     {
         _coordinator = coordinator;
         _fonts = fonts;
@@ -61,7 +61,7 @@ internal sealed class InitiativeTab
         _showSession = showSession;
         _card = new FightCardView(coordinator, fonts, new SystemDieRoller(), _bonus);
         _setup = new FightSetupView(coordinator.Fight, fonts);
-        _menu = new CombatantMenu(coordinator.Fight, fonts, Remove);
+        _menu = new CombatantMenu(coordinator.Fight, coordinator.Scene, fonts, Remove, giveBody);
     }
 
     /// <summary>Drops what belonged to an earlier fight, turn or session. Runs every tick, shown or not.</summary>

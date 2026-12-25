@@ -152,6 +152,22 @@ in the same place sees it. It is scenery: it does not walk, fight, or count for 
 - Selecting an NPC in the list opens its controls. One that is hidden, elsewhere or could not be shown says
   so in its row.
 
+### R-8.11 NPCs in initiative
+
+- **Place here** can place several at once, 2 yalms apart, and **Add to initiative** puts each in the turn order
+  with its own body. It starts setting up a fight if there is none.
+- A monster already in the turn order can be given a body from its ⋯ menu. A player's own character cannot.
+- A tied body takes its name, and whether it is hidden, from its combatant. **A defeated one leaves the world,
+  and returns if that is undone.** Whoever's turn it is has a marker over their name.
+- When a combatant is removed or the fight ends, its body stays as an ordinary NPC, or is removed if defeated.
+- **Players see bodies as they see the turn order.** While a hidden combatant acts, neither moves on, so a body
+  never gives one away. The DM sees every change at once.
+
+**Acceptance criteria**
+- **A-8.9** While a hidden combatant acts, mark the shown one defeated: players see no change until their turn
+  order moves on.
+- **A-8.10** Place three and add them to initiative, defeat one, undo it, and end the fight: the bodies follow.
+
 ## Out of scope
 
 - Walking, following, fighting, emotes and speech bubbles.
@@ -159,7 +175,6 @@ in the same place sees it. It is scenery: it does not walk, fight, or count for 
 - Furniture, props and visual effects.
 - A grid, collision, distance, range and line of sight (product-overview D-4).
 - Players placing or moving NPCs.
-- Linking an NPC to a combatant. The design says what such a link must respect.
 
 ## Open questions
 

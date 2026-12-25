@@ -44,6 +44,9 @@ public sealed class HostFight
     /// <summary>Raised just before the fight is let go because the session is over.</summary>
     internal event Action? LettingGo;
 
+    /// <summary>Raised after every change, once players have been sent theirs.</summary>
+    internal event Action? HasChanged;
+
     /// <summary>Starts setting up a fight with everyone at the table, unless there already is one.</summary>
     public bool New()
     {
@@ -101,6 +104,9 @@ public sealed class HostFight
 
     public bool AddMonsters(string name, int count, int bonus, bool hidden) =>
         Change(fight => fight.AddMonsters(name, count, bonus, hidden));
+
+    /// <summary>The fight as players see it, apart from which combatants are their own.</summary>
+    internal FightView AsPlayersSee => PlayerFightView.For(_fight, string.Empty);
 
     public bool Remove(Guid id) => Change(fight => fight.Remove(id));
 
@@ -241,6 +247,7 @@ public sealed class HostFight
     {
         Revision++;
         _broadcast.Publish(_fight);
+        HasChanged?.Invoke();
         return true;
     }
 }

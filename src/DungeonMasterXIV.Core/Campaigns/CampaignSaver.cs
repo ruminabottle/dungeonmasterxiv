@@ -52,6 +52,7 @@ public sealed class CampaignSaver
         ArgumentNullException.ThrowIfNull(campaign);
 
         _hosted = campaign;
+        var fightUnread = false;
         if (campaign.Fight is { } saved)
         {
             if (FightFile.TryLoad(saved, out var fight) && fight is not null)
@@ -60,6 +61,7 @@ public sealed class CampaignSaver
             }
             else
             {
+                fightUnread = true;
                 _log.Warning(
                     $"The fight saved in campaign {campaign.CampaignId} could not be read, so the campaign opens "
                     + "without it. It stays in the campaign's file until a new fight is started.");
@@ -70,7 +72,7 @@ public sealed class CampaignSaver
         {
             if (SceneFile.TryLoad(savedScene, out var scene) && scene is not null)
             {
-                _scene.Restore(scene);
+                _scene.Restore(scene, fightUnread);
             }
             else
             {
