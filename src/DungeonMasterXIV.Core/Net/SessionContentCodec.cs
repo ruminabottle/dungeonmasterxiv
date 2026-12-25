@@ -5,10 +5,11 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DungeonMasterXIV.Encounters;
+using DungeonMasterXIV.Scenes;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Encodes session content to JSON and decodes it, dropping roster entries and lines that fail checks.</summary>
+/// <summary>Encodes session content to JSON and decodes it, dropping roster entries, lines and NPCs that fail checks.</summary>
 public static class SessionContentCodec
 {
     private static readonly JsonSerializerOptions Options = new()
@@ -20,7 +21,7 @@ public static class SessionContentCodec
     };
 
     private static SessionContent Vetted(
-        SessionContent content, out int droppedRoster, out int droppedEntries)
+        SessionContent content, out int droppedRoster, out int droppedEntries, out int droppedNpcs)
     {
         var kept = VettedRoster(content.Roster, out droppedRoster);
         var lines = VettedEntries(content.Entries, out droppedEntries);
@@ -37,6 +38,7 @@ public static class SessionContentCodec
             Audiences = content.Audiences,
             Fight = VettedFight(content.Fight),
             FightRequest = content.FightRequest is { } request && Enum.IsDefined(request.Kind) ? request : null,
+            Scene = VettedScene(content.Scene, out droppedNpcs),
         };
     }
 
@@ -73,6 +75,27 @@ public static class SessionContentCodec
         var kept = entries.Where(line => line.TryToEntry(out _)).ToList();
         dropped = entries.Count - kept.Count;
         return kept;
+    }
+
+    /// <summary>Keeps to the limits the DM's own scene has. Whether a model exists is for the game's data to say.</summary>
+    private static SceneView? VettedScene(SceneView? scene, out int dropped)
+    {
+        dropped = 0;
+        if (scene?.Npcs is not { } npcs)
+        {
+            return null;
+        }
+
+        var kept = npcs
+            .Where(npc => npc is { Hidden: false })
+            .Select(npc => npc with { Name = Scene.CleanName(npc.Name) ?? string.Empty })
+            .Where(Scene.IsSound)
+            .DistinctBy(npc => npc.Id)
+            .Take(Scene.MaxNpcs)
+            .ToList();
+
+        dropped = npcs.Count - kept.Count;
+        return new SceneView(kept);
     }
 
     private static FightView? VettedFight(FightView? fight)
@@ -127,7 +150,7 @@ public static class SessionContentCodec
             return false;
         }
 
-        content = Vetted(content, out var dropped, out var droppedEntries);
+        content = Vetted(content, out var dropped, out var droppedEntries, out var droppedNpcs);
 
         if (droppedEntries > 0)
         {
@@ -144,6 +167,13 @@ public static class SessionContentCodec
                 + "this build cannot have produced. Either this client's encoder is writing codes it "
                 + "cannot parse back, or a keyholder is sending forged ones. The rejected value is "
                 + "deliberately not recorded here.");
+        }
+
+        if (droppedNpcs > 0)
+        {
+            log?.Warning(
+                $"Dropped {droppedNpcs} {(droppedNpcs == 1 ? "NPC" : "NPCs")} from a scene that a DM "
+                + "could not have placed. The rejected values are deliberately not recorded here.");
         }
 
         return true;

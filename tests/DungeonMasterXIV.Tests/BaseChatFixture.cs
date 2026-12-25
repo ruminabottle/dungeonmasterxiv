@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using DungeonMasterXIV.Net;
 
@@ -14,12 +15,17 @@ internal static class BaseChatFixture
 
     /// <summary>Every stamped line the host sent that <paramref name="member"/> can open; others are skipped.</summary>
     internal static List<StreamLine> StampedLinesFor(
+        SessionKeyExchange member, SessionCoordinator host, CapturingTransport transport) =>
+        ContentFor(member, host, transport).SelectMany(content => content.Entries ?? []).ToList();
+
+    /// <summary>Everything the host sent that <paramref name="member"/> can open, in order.</summary>
+    internal static List<SessionContent> ContentFor(
         SessionKeyExchange member, SessionCoordinator host, CapturingTransport transport)
     {
         var code = host.Host.Code!.Value;
         var key = member.DeriveSharedKey(host.HostKeys!.PublicKey, code);
         var associatedData = WireEnvelope.AssociatedDataFor(code, WireMessageType.SessionPayload);
-        var lines = new List<StreamLine>();
+        var contents = new List<SessionContent>();
 
         foreach (var sent in transport.Sent)
         {
@@ -39,13 +45,13 @@ internal static class BaseChatFixture
                 continue;   // sealed for somebody else
             }
 
-            if (SessionContentCodec.TryDecode(opened, out var content) && content!.Entries is { } entries)
+            if (SessionContentCodec.TryDecode(opened, out var content))
             {
-                lines.AddRange(entries);
+                contents.Add(content!);
             }
         }
 
-        return lines;
+        return contents;
     }
 
     internal static SessionCoordinator Hosting(out CapturingTransport transport)

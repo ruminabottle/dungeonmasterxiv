@@ -19,6 +19,7 @@ public sealed class MemberContentReceipts
     private int _refusedRosters;
     private int _refusedEntries;
     private int _refusedFights;
+    private int _refusedScenes;
 
     public int Received => _received;
 
@@ -31,6 +32,8 @@ public sealed class MemberContentReceipts
     public int RefusedEntries => _refusedEntries;
 
     public int RefusedFights => _refusedFights;
+
+    public int RefusedScenes => _refusedScenes;
 
     public IReadOnlyList<MemberContentReceipt> Latest =>
         _latest.Values.OrderBy(receipt => receipt.Order).ToList();
@@ -79,6 +82,11 @@ public sealed class MemberContentReceipts
             _refusedFights = Counted(_refusedFights);
         }
 
+        if (content.Scene is not null)
+        {
+            _refusedScenes = Counted(_refusedScenes);
+        }
+
         return new SessionContent
         {
             Leaving = content.Leaving,
@@ -98,5 +106,6 @@ public sealed class MemberContentReceipts
         _refusedRosters = 0;
         _refusedEntries = 0;
         _refusedFights = 0;
+        _refusedScenes = 0;
     }
 }

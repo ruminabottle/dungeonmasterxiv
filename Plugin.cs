@@ -8,6 +8,7 @@ using DungeonMasterXIV.Campaigns;
 using DungeonMasterXIV.Data;
 using DungeonMasterXIV.Encounters;
 using DungeonMasterXIV.Net;
+using DungeonMasterXIV.Scenes;
 using DungeonMasterXIV.Services;
 using DungeonMasterXIV.Transport;
 using DungeonMasterXIV.Windows;
@@ -31,9 +32,13 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WebSocketSessionTransport _relayTransport;
     private readonly SessionCoordinator _sessionCoordinator;
     private readonly HostingCampaign _hostingCampaign;
-    private readonly FightSaver _fightSaver;
+    private readonly CampaignSaver _campaignSaver;
     private readonly JoinFlowView _joinFlow;
     private readonly InitiativeTab _initiativeTab;
+    private readonly SceneTab _sceneTab;
+    private readonly GamePlace _place;
+    private readonly WorldNpcs _worldNpcs;
+    private readonly NpcGrab _npcGrab;
     private readonly CommandDispatcher _commandDispatcher;
     private readonly TurnAlerts _turnAlerts = new();
     private readonly GameChatAlerts _gameChatAlerts;
@@ -45,7 +50,13 @@ public sealed class Plugin : IDalamudPlugin
         IPluginLog log,
         IFramework framework,
         IObjectTable objects,
-        IChatGui chat)
+        IChatGui chat,
+        ITargetManager targets,
+        IClientState clientState,
+        ICondition condition,
+        IGameGui gameGui,
+        IKeyState keys,
+        IDataManager data)
     {
         _log = log;
         _gameChatAlerts = new GameChatAlerts(chat, log);
@@ -76,7 +87,7 @@ public sealed class Plugin : IDalamudPlugin
                     : null,
                 ResolveRelink: claimed => CampaignRelink.Resolve(_hostingCampaign.Current, claimed),
                 LetReturningPlayersIn: () => _hostingCampaign.LetsReturningPlayersIn));
-        _fightSaver = new FightSaver(_campaignStore, _sessionCoordinator.Fight, campaignLog);
+        _campaignSaver = new CampaignSaver(_campaignStore, _sessionCoordinator.Fight, _sessionCoordinator.Scene, campaignLog);
         _panel = new PanelWindow(_configurationStore, _sessionCoordinator, _hostingCampaign, _fonts, log);
         _joinFlow = new JoinFlowView(
             _sessionCoordinator,
@@ -84,12 +95,22 @@ public sealed class Plugin : IDalamudPlugin
             NameWeSendAs(characterName),
             () => _configurationStore.Configuration.Settings.Relink,
             SessionEndChoiceFor(pluginInterface.ConfigDirectory));
+        _place = new GamePlace(objects, targets, clientState, condition, data, log);
+        var monsters = new MonsterCatalog(
+            data,
+            Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Data", "Monsters", "monsters.csv"),
+            _configurationStore.Configuration.Settings.KnownMonsters,
+            log);
+        _worldNpcs = new WorldNpcs(framework, gameGui, monsters.Known, log);
+        _npcGrab = new NpcGrab(_sessionCoordinator.Scene, _place, gameGui, keys, _fonts);
+        _sceneTab = new SceneTab(_sessionCoordinator, _fonts, _configurationStore, monsters, _place, _worldNpcs, _npcGrab);
         var audience = new AudienceChoice();
         _initiativeTab = new InitiativeTab(_sessionCoordinator, _fonts, _joinFlow, () => _panel.Select(PanelTab.Session));
         _panel.Attach(
             new ChatTab(_sessionCoordinator, _fonts, NameWeSendAs(characterName), _joinFlow, () => _panel.Select(PanelTab.Session), audience),
-            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _fightSaver, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
+            new SessionTab(_sessionCoordinator, _fonts, _hostingCampaign, _campaignSaver, WhyNoNpcs, _joinFlow, audience, () => _panel.Select(PanelTab.Chat)),
             _initiativeTab,
+            _sceneTab,
             SettingsTabFor(characterName, pluginInterface.ConfigDirectory));
         _commandDispatcher = new CommandDispatcher(_panel.Toggle, OpenSettingsTab);
 
@@ -120,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
             () => _hostingCampaign.Current,
             _campaignStore.Save,
             new CampaignStorageView(_campaignStore, new CampaignDeletion(_campaignStore, retainedLogs, _hostingCampaign)),
+            () => _worldNpcs.Problem,
             _fonts);
     }
 
@@ -159,7 +181,7 @@ public sealed class Plugin : IDalamudPlugin
             _sessionCoordinator.EndSessionForTeardown(DateTimeOffset.UtcNow);
             _relayTransport.Dispose();
         });
-        _unwind.Push("unsaved fight", _fightSaver.SaveNow);
+        _unwind.Push("unsaved fight and scene", _campaignSaver.SaveNow);
 
         commandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
@@ -175,6 +197,17 @@ public sealed class Plugin : IDalamudPlugin
 
         pluginInterface.UiBuilder.OpenConfigUi += OpenSettingsTab;
         _unwind.Push("config UI handler", () => pluginInterface.UiBuilder.OpenConfigUi -= OpenSettingsTab);
+
+        _unwind.Push("NPCs in the world", _worldNpcs.Dispose);
+
+        pluginInterface.UiBuilder.Draw += _worldNpcs.DrawNames;
+        _unwind.Push("NPC names", () => pluginInterface.UiBuilder.Draw -= _worldNpcs.DrawNames);
+
+        pluginInterface.UiBuilder.Draw += _npcGrab.Draw;
+        _unwind.Push("NPC grab", () => pluginInterface.UiBuilder.Draw -= _npcGrab.Draw);
+
+        framework.Update += ShowNpcs;
+        _unwind.Push("NPC update handler", () => framework.Update -= ShowNpcs);
 
         framework.Update += OnFrameworkUpdate;
         _unwind.Push("framework update handler", () => framework.Update -= OnFrameworkUpdate);
@@ -199,7 +232,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         GiveAlertsDue();
-        _fightSaver.Tick(framework.UpdateDelta);
+        _campaignSaver.Tick(framework.UpdateDelta);
         _hostingCampaign.Follow(_sessionCoordinator.InAHostedSession);
         _initiativeTab.Follow();
         if (_sessionCoordinator.Host is { Phase: HostingPhase.Hosting, Code: { } acceptedCode })
@@ -208,6 +241,31 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         RememberWhoWeAre();
+        _sceneTab.Follow(_sessionCoordinator.InAHostedSession);
+        _npcGrab.Tick(framework.UpdateDelta);
+    }
+
+    private string? WhyNoNpcs() =>
+        !_configurationStore.Configuration.Settings.ShowNpcs
+            ? "Your DM has placed NPCs in the world. You have them turned off in Settings."
+            : _worldNpcs.Problem;
+
+    /// <summary>Has a tick of its own, so that a failure elsewhere in the plugin never leaves NPCs out in a duty or cutscene.</summary>
+    private void ShowNpcs(IFramework framework)
+    {
+        var hosting = _sessionCoordinator.InAHostedSession;
+        var npcs = hosting ? _sessionCoordinator.Scene.Npcs
+            : _configurationStore.Configuration.Settings.ShowNpcs ? _sessionCoordinator.CurrentSceneView.Npcs
+            : [];
+        Place? here = null;
+        try
+        {
+            here = npcs.Count > 0 && _place.Blocked is null ? _place.Current : null;
+        }
+        finally
+        {
+            _worldNpcs.Show(npcs, here, framework.UpdateDelta);
+        }
     }
 
     // Heard even when switched off, so that switching it on does not bring up what has passed.

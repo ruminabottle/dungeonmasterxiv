@@ -13,6 +13,9 @@ public sealed class RelayOptions
 
     public bool UseTls { get; init; } = true;
 
+    /// <summary>Listens only to this machine, for tests. Not settable from the environment, so a deployment cannot be.</summary>
+    public bool LoopbackOnly { get; init; }
+
     public string? CertificatePath { get; init; }
 
     public string? CertificatePassword { get; init; }

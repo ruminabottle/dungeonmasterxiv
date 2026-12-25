@@ -28,10 +28,11 @@ default relay, and anyone can run their own and point the plugin at that instead
 authoritative. Campaign data lives on the DM's machine and only there.
 
 The plugin observes the game and displays. It never sends input into the game: no chat, no commands,
-no actions. The one thing it writes into the game client is a **local echo line**, shown in the
-player's own chat log and visible to nobody else. That lets DM narration, session events and turn
+no actions. It writes two things into the game client, and only that player's client has them. One is a
+**local echo line** in the player's own chat log. That lets DM narration, session events and turn
 alerts read naturally in chat without the plugin ever transmitting through the game. A turn alert can
-also play a game sound, which only that player hears.
+also play a game sound, which only that player hears. The other is the **NPCs a DM places** in the
+world: each client makes its own copy, and the game's servers are never told ([world-npcs](world-npcs.md)).
 
 ## Platforms
 
@@ -93,9 +94,10 @@ This constrains every feature.
 - **The transport is a relay** (D-2). It is connected only while a session is running, stores nothing,
   and can be swapped for one you host yourself. It forwards. It is not a source of truth.
 - **The game is not an input at all.** The plugin **reads no chat**. Rolls are generated in the
-  plugin, and session events travel over the relay. The only thing the plugin does to the game client
-  is write local echo lines to show events, some with a sound. That is display, and nobody else sees
-  or hears it.
+  plugin, and session events travel over the relay. The plugin does two things to the game client: it
+  writes local echo lines to show events, some with a sound, and it stands the DM's NPCs in the world.
+  Both are display on that one client. Other players see an NPC only because their own plugin makes it.
+  To place NPCs, the plugin reads where the player is, and the monster a DM asks it to copy.
 - **Local state** (your character sheets, your notes, your window layout, the DM's own campaign
   history) lives on one machine and is never assumed to exist on anyone else's.
 
@@ -128,9 +130,11 @@ A deliberate, load-bearing design choice; see D-8.
 ### D-1 The plugin never sends anything into the game
 
 The plugin sends nothing into the game: no actions, no macros, no keystrokes, no input of any kind,
-and **no chat**. The only thing it writes to the game client is a local echo line in that player's own
+and **no chat**. It writes two things to the game client. One is a local echo line in that player's own
 chat log, which nobody else can see. A turn alert is such a line, and can play one of the game's own
-sounds on that player's machine (initiative R-3.10). The plugin never hooks, detours or otherwise
+sounds on that player's machine (initiative R-3.10). The other is characters that exist only on that
+client, for the DM's NPCs (world-npcs R-8.1). While a DM carries one with the mouse, the plugin keeps
+their clicks, scrolling and Esc from the game, but sends nothing in their place. The plugin never hooks, detours or otherwise
 drives the game's chat-send path, whatever triggers it.
 
 The plugin also **does not write the player's game UI configuration**, including chat-tab names and
@@ -203,6 +207,8 @@ rule's line. Taken from core: the four-level access model (D-13), the combat tra
 roll modes (Public, GM, Blind; Foundry's fourth, Self, was not taken, see rolls R-2.15), and the
 Assistant co-DM role. Not taken, and it is most
 of what Foundry is: scenes, tokens, canvas, vision, lighting, walls, movement. FFXIV is the map.
+**One exception:** a DM can stand an NPC in the world ([world-npcs](world-npcs.md)). It is scenery, with
+no grid, movement rules, vision or measurement.
 
 Reason: encoding one system's rules picks a game for our users and takes on its content licensing.
 Every group runs something slightly different, so the tool has to be indifferent to which.
@@ -576,7 +582,8 @@ What the plugin will not do, and why.
 - **Not a rules engine.** No system-specific rules content, no computing outcomes, no enforcing
   legality (D-4).
 - **Not a replacement for FFXIV's combat or party UI.** It is for RP sessions, not duty content. It
-  does not read combat log, target, or party HP data from the game.
+  does not read combat log or party HP data from the game. It reads a target only when a DM presses
+  **Use my target**, to copy a monster's look (world-npcs R-8.2).
 - **Not a chat logger, by construction.** The plugin reads game chat in no form and for no purpose,
   and subscribes to no chat-read event. A feature that seems to need one is a product decision, not
   an implementation detail (see rolls A-2.7).
@@ -669,6 +676,13 @@ Observable statements. Area specs hold the numbered criteria; these are the prod
   that off.
 - A player who disconnects and rejoins mid-encounter rebuilds the current order rather than showing
   an empty list.
+
+### NPCs in the world
+
+- The DM places an NPC, and every admitted player in the same place sees it in the same spot, facing the
+  same way, with the same name.
+- Nothing a player's client receives tells them that a hidden NPC exists.
+- No NPC remains in the world once the session ends or the plugin unloads.
 
 ### HP and status tracking
 

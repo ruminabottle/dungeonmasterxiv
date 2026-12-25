@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using DungeonMasterXIV.Encounters;
+using DungeonMasterXIV.Scenes;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>The decrypted body of a session payload: roster, closing time, leaving flag, message, entries, or fight.</summary>
+/// <summary>The decrypted body of a session payload: roster, closing time, leaving flag, message, entries, fight, or scene.</summary>
 public sealed class SessionContent
 {
     public IReadOnlyList<RosterEntry>? Roster { get; init; }
@@ -26,6 +27,9 @@ public sealed class SessionContent
     public FightView? Fight { get; init; }
 
     public FightRequest? FightRequest { get; init; }
+
+    /// <summary>The NPCs this player may see; missing means nothing changed, and an empty view means none.</summary>
+    public SceneView? Scene { get; init; }
 }
 
 /// <summary>One roster entry: a peer's code, display name and role.</summary>

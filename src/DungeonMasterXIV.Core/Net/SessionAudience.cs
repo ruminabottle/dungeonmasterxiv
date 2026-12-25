@@ -10,6 +10,7 @@ public sealed class SessionAudience
     private readonly List<AdmittedPeer> _admitted = new();
     private readonly HashSet<PeerCode> _addressable = new();
     private readonly HashSet<PeerCode> _fighting = new();
+    private readonly HashSet<PeerCode> _seeingNpcs = new();
 
     public IReadOnlyList<AdmittedPeer> Recipients => _admitted.AsReadOnly();
 
@@ -37,6 +38,7 @@ public sealed class SessionAudience
     {
         _addressable.Remove(peerCode);
         _fighting.Remove(peerCode);
+        _seeingNpcs.Remove(peerCode);
         var peer = _admitted.FirstOrDefault(candidate => candidate.PeerCode == peerCode);
         return peer is not null && _admitted.Remove(peer);
     }
@@ -53,16 +55,22 @@ public sealed class SessionAudience
 
     public void NoteFights(PeerCode peerCode, bool supported) => Note(_fighting, peerCode, supported);
 
+    public void NoteNpcs(PeerCode peerCode, bool supported) => Note(_seeingNpcs, peerCode, supported);
+
     public bool SupportsAudiences(PeerCode peerCode) => _addressable.Contains(peerCode);
 
     /// <summary>Whether this member's plugin can show a fight; one that cannot is sent no view.</summary>
     public bool SupportsFights(PeerCode peerCode) => _fighting.Contains(peerCode);
+
+    /// <summary>Whether this member's plugin can show NPCs; one that cannot is sent none and needs updating.</summary>
+    public bool SupportsNpcs(PeerCode peerCode) => _seeingNpcs.Contains(peerCode);
 
     public void Clear()
     {
         _admitted.Clear();
         _addressable.Clear();
         _fighting.Clear();
+        _seeingNpcs.Clear();
     }
 
     private static void Note(HashSet<PeerCode> supporting, PeerCode peerCode, bool supported)

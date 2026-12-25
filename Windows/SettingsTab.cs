@@ -8,12 +8,15 @@ using DungeonMasterXIV.Windows.Ui.Components;
 
 namespace DungeonMasterXIV.Windows;
 
-/// <summary>The panel's Settings tab: display name, window restore, game chat alerts, relay address, the policy link, and campaign and user storage.</summary>
+/// <summary>The panel's Settings tab: display name, window restore, game chat alerts, NPCs, relay address, the policy link, and campaign and user storage.</summary>
 internal sealed class SettingsTab
 {
     private readonly UiFonts _fonts;
     private readonly ConfigurationStore _configurationStore;
     private readonly Func<DisplayName> _characterName;
+
+    /// <summary>Why NPCs cannot be shown in this game version, or null while they can.</summary>
+    private readonly Func<string?> _npcProblem;
 
     private readonly Func<Campaign?> _currentCampaign;
     private readonly Action<Campaign> _saveCampaign;
@@ -40,6 +43,8 @@ internal sealed class SettingsTab
     private const string AlertLabel =
         "Tell me in game chat when a fight starts, when I'm next, and when it's my turn";
 
+    private const string NpcLabel = "Show the NPCs my DM places in the world";
+
     private const string InvalidRelayWarning =
         "This is not a usable relay address. It must start with wss:// - or ws:// for a relay "
         + "running on this machine.";
@@ -50,8 +55,10 @@ internal sealed class SettingsTab
         Func<Campaign?> currentCampaign,
         Action<Campaign> saveCampaign,
         CampaignStorageView campaignStorage,
+        Func<string?> npcProblem,
         UiFonts fonts)
     {
+        _npcProblem = npcProblem;
         _fonts = fonts;
         _configurationStore = configurationStore;
         _characterName = characterName;
@@ -79,6 +86,7 @@ internal sealed class SettingsTab
         }
 
         DrawAlertSetting(settings);
+        DrawNpcSetting(settings);
 
         Section.Heading(_fonts, "Connection");
         DrawRelaySetting(settings);
@@ -98,22 +106,41 @@ internal sealed class SettingsTab
     private void DrawAlertSetting(PluginSettings settings)
     {
         var alerts = settings.GameChatAlerts;
-        var changed = ImGui.Checkbox("##game-chat-alerts", ref alerts);
-
-        // A checkbox never wraps its own label, and this one is wider than the smallest panel.
-        ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
-        ImGui.TextWrapped(AlertLabel);
-        if (ImGui.IsItemClicked())
-        {
-            alerts = !alerts;
-            changed = true;
-        }
-
-        if (changed)
+        if (WrappedCheckbox("##game-chat-alerts", AlertLabel, ref alerts))
         {
             settings.GameChatAlerts = alerts;
             _configurationStore.Save();
         }
+    }
+
+    private void DrawNpcSetting(PluginSettings settings)
+    {
+        var show = settings.ShowNpcs;
+        if (WrappedCheckbox("##show-npcs", NpcLabel, ref show))
+        {
+            settings.ShowNpcs = show;
+            _configurationStore.Save();
+        }
+
+        if (show && _npcProblem() is { } problem)
+        {
+            Banner.Draw(_fonts, BannerKind.Warning, problem);
+        }
+    }
+
+    /// <summary>A checkbox never wraps its own label, and some are wider than the smallest panel.</summary>
+    private static bool WrappedCheckbox(string id, string label, ref bool ticked)
+    {
+        var changed = ImGui.Checkbox(id, ref ticked);
+        ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+        ImGui.TextWrapped(label);
+        if (ImGui.IsItemClicked())
+        {
+            ticked = !ticked;
+            changed = true;
+        }
+
+        return changed;
     }
 
     private void DrawDisplayNameSetting(PluginSettings settings)
