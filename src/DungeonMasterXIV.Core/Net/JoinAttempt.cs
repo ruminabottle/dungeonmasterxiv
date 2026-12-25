@@ -1,4 +1,5 @@
 using System;
+using System.Security.Cryptography;
 
 namespace DungeonMasterXIV.Net;
 
@@ -39,7 +40,40 @@ public sealed class JoinAttempt
         }
     }
 
-    public void ResumeConfirmed() => Resuming = false;
+    public const int ChallengeBytes = 16;
+
+    private byte[]? _challenge;
+    private bool _hostProvesResumes;
+
+    /// <summary>The bytes the host must send back. The same for every try until one is answered, as a late answer may be the only one.</summary>
+    public byte[] ChallengeTheHost() => _challenge ??= RandomNumberGenerator.GetBytes(ChallengeBytes);
+
+    public void HostWillProveResumes() => _hostProvesResumes = true;
+
+    /// <summary>True from the first resume sent until its answer proves that the host is at the other end.</summary>
+    public bool AwaitingProof => Resuming && _hostProvesResumes && _challenge is not null;
+
+    /// <summary>Ends the resume if the answer proves the host, or if the host is too old to prove itself.</summary>
+    public bool TryConfirmResume(byte[]? answered)
+    {
+        if (_hostProvesResumes && (_challenge is null || !CryptographicOperations.FixedTimeEquals(_challenge, answered)))
+        {
+            return false;
+        }
+
+        Resuming = false;
+        _challenge = null;
+        return true;
+    }
+
+    private void ForgetTheHost()
+    {
+        HostPublicKey = null;
+        ParticipantId = null;
+        Resuming = false;
+        _challenge = null;
+        _hostProvesResumes = false;
+    }
 
     public void SeatExpired()
     {
@@ -58,10 +92,7 @@ public sealed class JoinAttempt
         Code = code;
         Failure = SessionFailure.None;
         Deadline = null;
-        HostPublicKey = null;
-        Resuming = false;
-
-        ParticipantId = null;
+        ForgetTheHost();
     }
 
     public void Left()
@@ -70,9 +101,7 @@ public sealed class JoinAttempt
         Code = null;
         Failure = SessionFailure.None;
         Deadline = null;
-        HostPublicKey = null;
-        ParticipantId = null;
-        Resuming = false;
+        ForgetTheHost();
     }
 
     public void HostKeyOffered(byte[] hostPublicKey)

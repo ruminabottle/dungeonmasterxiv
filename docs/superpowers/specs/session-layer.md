@@ -574,6 +574,11 @@ Two questions, two mechanisms (product-overview D-17):
   expired and the ordinary join applies. A public key used as a bearer token is a value that travels,
   and a value that travels is not a secret (product-overview D-11). The construction is an engineering
   choice. Only one client can prove possession, so "two clients claim the same key" cannot arise.
+- **The host proves itself too.** Anyone can take a code that has come free, so the resume also carries
+  random bytes, sealed, and the host seals the same bytes into its answer. Until that answer arrives
+  the player ignores everything sent as the host's, asks again every five seconds, and is still
+  reconnecting; the seat clock runs as usual. The host says it can do this, sealed, when it admits the
+  player. One that has not (v0.1.12 and older) is believed as before.
 - **A relink supersedes a stale seat; it never sits alongside one.** A relink under a new key clears
   any seat still held for that player. The harm being prevented is a player **locked out by their own
   ghost**, as in Foundry VTT's defect foundryvtt#13161 (a disconnected user "active" and unable to
@@ -608,6 +613,8 @@ Two questions, two mechanisms (product-overview D-17):
   after the window fails. The window must be settable for this to be testable.
 - **A-1.21** A client presenting a different key relinks at any time, however soon it returns.
 - **A-1.22** A client that presents the public key but cannot prove possession does **not** resume.
+- **A-1.22a** Someone who takes a free code and answers a resume with the host's public key and its old
+  frames changes nothing on the player's screen, and the player's seat expires as if nobody answered.
 - **A-1.23** The reconnect window is changeable without a protocol decision. A value changeable only by
   altering the wire format fails.
 - **A-1.24** A player whose seat clock would have expired during a host outage still resumes on

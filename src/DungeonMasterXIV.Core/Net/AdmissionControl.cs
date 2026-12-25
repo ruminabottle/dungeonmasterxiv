@@ -153,7 +153,11 @@ public sealed class AdmissionControl
             return null;
         }
 
+        // Only a challenge of the expected size, so the answer cannot be made too big to send.
         var details = JoinDetailsCodec.TryOpen(key, envelope);
+        var answer = details?.Challenge is { Length: JoinAttempt.ChallengeBytes } challenge
+            ? JoinDetailsCodec.Seal(key, new JoinDetails { Challenge = challenge }, code, WireMessageType.JoinAccepted)
+            : null;
         CryptographicOperations.ZeroMemory(key);
 
         if (details is null)
@@ -164,7 +168,7 @@ public sealed class AdmissionControl
         Audience.NoteAudiences(peer, details.Audiences ?? false);
         Audience.NoteFights(peer, details.Fights ?? false);
         Drops.Forget(peer);
-        _announcer.Accepted(code, memberPublicKey, hostKeys.PublicKey);
+        _announcer.Accepted(code, memberPublicKey, hostKeys.PublicKey, answer);
         return (peer, details.LastSequence ?? 0);
     }
 
@@ -268,14 +272,13 @@ public sealed class AdmissionControl
             return;
         }
 
-        SealedPayload? welcome = null;
-        if (participantId is { } id)
-        {
-            var key = hostKeys.DeriveSharedKey(joinerPublicKey, code);
-            welcome = JoinDetailsCodec.Seal(
-                key, new JoinDetails { ParticipantId = id.ToString("D") }, code, WireMessageType.JoinAccepted);
-            CryptographicOperations.ZeroMemory(key);
-        }
+        var key = hostKeys.DeriveSharedKey(joinerPublicKey, code);
+        var welcome = JoinDetailsCodec.Seal(
+            key,
+            new JoinDetails { ParticipantId = participantId?.ToString("D"), ProvesResumes = true },
+            code,
+            WireMessageType.JoinAccepted);
+        CryptographicOperations.ZeroMemory(key);
 
         _announcer.Accepted(code, joinerPublicKey, hostKeys.PublicKey, welcome);
     }

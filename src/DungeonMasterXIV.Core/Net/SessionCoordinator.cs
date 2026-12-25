@@ -360,7 +360,6 @@ public sealed class SessionCoordinator
     {
         if (Join.Phase != JoinPhase.Admitted
             || !Join.Resuming
-            || !_interruption.Grace.IsRunning
             || !_link.IsReadyToSend)
         {
             _sinceResumeSent = TimeSpan.Zero;
@@ -406,7 +405,12 @@ public sealed class SessionCoordinator
             return;
         }
 
-        _interruption.HostCameBack();
+        // Until the host proves itself, whoever holds the code could come and go forever and so stop both clocks.
+        if (!Join.AwaitingProof)
+        {
+            _interruption.HostCameBack();
+        }
+
         _handshake.ResendResume();
     }
 

@@ -3,10 +3,10 @@ using System.Security.Cryptography;
 
 namespace DungeonMasterXIV.Net;
 
-/// <summary>Opens the participant id sealed into a join acceptance addressed to this client.</summary>
+/// <summary>Opens what the host sealed into a join acceptance addressed to this client.</summary>
 public static class ParticipantReceipt
 {
-    public static Guid? TryOpen(WireEnvelope? envelope, SessionKeyExchange? keys, SessionCode? code)
+    public static JoinDetails? TryOpen(WireEnvelope? envelope, SessionKeyExchange? keys, SessionCode? code)
     {
         if (envelope is not { Type: WireMessageType.JoinAccepted, PublicKey: { } addressee, HostPublicKey: { } hostPublicKey }
             || keys is null
@@ -21,6 +21,6 @@ public static class ParticipantReceipt
         var details = JoinDetailsCodec.TryOpen(key, envelope);
         CryptographicOperations.ZeroMemory(key);
 
-        return Guid.TryParseExact(details?.ParticipantId, "D", out var id) ? id : null;
+        return details;
     }
 }

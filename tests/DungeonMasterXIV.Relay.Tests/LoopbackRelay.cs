@@ -42,6 +42,14 @@ internal sealed class LoopbackRelay
         return coordinator;
     }
 
+    /// <summary>A connection with no plugin behind it, which sends only what the test tells it to.</summary>
+    public ISessionTransport Dial(string id)
+    {
+        var client = new Client(this, id);
+        client.Connect(new Uri(RelayEndpoint.Default));
+        return client;
+    }
+
     public void Drop(string id) => _clients[id].Drop();
 
     public void RunUntil(Func<bool> condition, TimeSpan? step = null)
